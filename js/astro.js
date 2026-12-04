@@ -109,10 +109,6 @@ export function horizontal(ra, dec, ms, lat, lng) {
 export function sunEquatorial(ms) {
   return sunCoords(toDays(ms));
 }
-/** Äquatorkoordinaten des Mondes (Radiant). */
-export function moonEquatorial(ms) {
-  return moonCoords(toDays(ms));
-}
 /** Punkte entlang der Milchstraße (für die Himmelsansicht). */
 export function milkyWayPoints() {
   return BAND;
@@ -194,6 +190,11 @@ export function geomagneticLatitude(lat, lng) {
   const pLat = 80.8 * RAD, pLng = -72.6 * RAD;
   const s = Math.sin(lat * RAD) * Math.sin(pLat) + Math.cos(lat * RAD) * Math.cos(pLat) * Math.cos(lng * RAD - pLng);
   return Math.asin(s) * DEG;
+}
+
+/** Kp-Wert, ab dem Polarlicht am Horizont fotografierbar wird (Polaroval ~66,5° − 2°/Kp, ~6° Sicht zum Horizont). */
+export function kpNeeded(lat, lng) {
+  return Math.max(0, (60.5 - Math.abs(geomagneticLatitude(lat, lng))) / 2);
 }
 
 /**

@@ -3,8 +3,12 @@
 
 export const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  /** Gibt false zurück, wenn der Speicher voll oder gesperrt ist. */
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
 };
+
+/** Text sicher in HTML einsetzen. */
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // ---------- Rechner ----------
 export function timelapse({ interval, minutes, fps, mp }) {
@@ -148,23 +152,68 @@ export async function exportData(includePhotos = true) {
   return JSON.stringify({ app: 'sternenhimmel', version: 1, exported: new Date().toISOString(), data }, null, 1);
 }
 
+const isCoord = (lat, lng) => Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+const num = (x, min, max) => (Number.isFinite(x) && x >= min && x <= max ? x : null);
+const str = (x, max = 300) => (typeof x === 'string' ? x.slice(0, max) : '');
+
+/**
+ * Prüft den Inhalt einer Sicherungsdatei (fremde Eingabe!): nur gültige Werte bleiben übrig,
+ * alles andere wird verworfen – damit eine kaputte Datei die App nicht lahmlegt.
+ */
+export function cleanBackup(d) {
+  const out = {};
+  if (Array.isArray(d.favs)) {
+    out.favs = d.favs.filter((f) => f && isCoord(f.lat, f.lng)).map((f) => ({ lat: f.lat, lng: f.lng, name: str(f.name, 100) || 'Spot' }));
+  }
+  if (d.bortleByLoc && typeof d.bortleByLoc === 'object') {
+    out.bortleByLoc = {};
+    for (const [k, e] of Object.entries(d.bortleByLoc)) {
+      if (!/^-?\d+\.\d{2},-?\d+\.\d{2}$/.test(k)) continue;
+      const v = typeof e === 'number' ? e : e?.v;
+      if (!Number.isInteger(v) || v < 1 || v > 9) continue;
+      out.bortleByLoc[k] = { v, auto: e?.auto === true, zone: str(e?.zone, 4), sqm: str(e?.sqm, 20) };
+    }
+  }
+  if (Array.isArray(d.diary)) {
+    out.diary = d.diary.filter((e) => e && /^d\d{1,16}$/.test(e.id) && /^\d{4}-\d{2}-\d{2}$/.test(e.date)).map((e) => {
+      const c = e.cond && typeof e.cond === 'object' ? {
+        score: num(e.cond.score, 0, 100), mode: e.cond.mode === 'mw' ? 'mw' : 'stars', cloud: num(e.cond.cloud, 0, 100),
+        moon: num(e.cond.moon, 0, 100), bortle: num(e.cond.bortle, 1, 9), temp: num(e.cond.temp, -90, 60),
+      } : null;
+      return {
+        id: e.id, date: e.date, place: str(e.place, 120), rating: Number.isInteger(e.rating) && e.rating >= 1 && e.rating <= 5 ? e.rating : 3,
+        settings: str(e.settings), notes: str(e.notes, 5000), photo: e.photo === true,
+        ...(isCoord(e.lat, e.lng) ? { lat: e.lat, lng: e.lng } : {}), ...(c ? { cond: c } : {}),
+      };
+    });
+  }
+  if (d.cam && [d.cam.crop, d.cam.mp, d.cam.focal, d.cam.aperture].every((x) => Number.isFinite(x) && x > 0 && x < 5000)) {
+    out.cam = { crop: d.cam.crop, mp: d.cam.mp, focal: d.cam.focal, aperture: d.cam.aperture };
+  }
+  if (Array.isArray(d.packCustom)) out.packCustom = d.packCustom.filter((t) => typeof t === 'string' && t.trim()).map((t) => t.slice(0, 120));
+  if (d.photos && typeof d.photos === 'object') {
+    out.photos = Object.fromEntries(Object.entries(d.photos).filter(([, v]) => typeof v === 'string' && v.startsWith('data:image/')));
+  }
+  return out;
+}
+
 /** Import mit Zusammenführen: vorhandene Spots/Einträge bleiben erhalten. */
 export async function importData(text, locKey) {
   const j = JSON.parse(text);
   if (j.app !== 'sternenhimmel' || !j.data) throw new Error('Keine Sicherungsdatei dieser App');
-  const d = j.data;
+  const d = cleanBackup(j.data);
   const stats = { favs: 0, diary: 0 };
   if (Array.isArray(d.favs)) {
     const favs = store.get('favs', []);
     const keys = new Set(favs.map(locKey));
-    for (const f of d.favs) if (f && typeof f.lat === 'number' && !keys.has(locKey(f))) { favs.push(f); keys.add(locKey(f)); stats.favs++; }
+    for (const f of d.favs) if (!keys.has(locKey(f))) { favs.push(f); keys.add(locKey(f)); stats.favs++; }
     store.set('favs', favs);
   }
   if (d.bortleByLoc) store.set('bortleByLoc', { ...d.bortleByLoc, ...store.get('bortleByLoc', {}) });
   if (Array.isArray(d.diary)) {
     const diary = store.get('diary', []);
     const ids = new Set(diary.map((e) => e.id));
-    for (const e of d.diary) if (e && !ids.has(e.id)) { diary.push(e); stats.diary++; if (d.photos?.[e.id]) { try { await photoPut(e.id, d.photos[e.id]); } catch { /* ignore */ } } }
+    for (const e of d.diary) if (!ids.has(e.id)) { diary.push(e); stats.diary++; if (d.photos?.[e.id]) { try { await photoPut(e.id, d.photos[e.id]); } catch { /* ignore */ } } }
     diary.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     store.set('diary', diary);
   }
@@ -182,25 +231,27 @@ export function spotLink(spot) {
   return u.toString();
 }
 
-/** Liest einen geteilten Spot aus einem Link oder aus "lat, lng"-Text. */
+/** Liest einen geteilten Spot aus einem Link oder aus "lat, lng"-Text. Ungültige Koordinaten → null. */
 export function parseSpot(text) {
+  const spot = readSpot(text);
+  return spot && isCoord(spot.lat, spot.lng) ? spot : null;
+}
+
+function readSpot(text) {
   if (!text) return null;
   try {
     const u = new URL(text.trim());
     const s = u.searchParams.get('spot');
     if (s) {
       const [lat, lng] = s.split(',').map(Number);
-      if (isFinite(lat) && isFinite(lng)) return { lat, lng, name: u.searchParams.get('name') || 'Geteilter Spot' };
+      return { lat, lng, name: str(u.searchParams.get('name'), 100) || 'Geteilter Spot' };
     }
     // Google-/Apple-Maps-Links: ...@lat,lng... oder ?q=lat,lng / ll=lat,lng
     const m = text.match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/);
     if (m) return { lat: +m[1], lng: +m[2], name: 'Geteilter Spot' };
   } catch {
     const m = text.match(/(-?\d{1,2}(?:[.,]\d+)?)\s*[,; ]\s*(-?\d{1,3}(?:[.,]\d+)?)/);
-    if (m) {
-      const lat = parseFloat(m[1].replace(',', '.')), lng = parseFloat(m[2].replace(',', '.'));
-      if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) return { lat, lng, name: 'Spot' };
-    }
+    if (m) return { lat: parseFloat(m[1].replace(',', '.')), lng: parseFloat(m[2].replace(',', '.')), name: 'Spot' };
   }
   return null;
 }

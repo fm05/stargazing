@@ -2,6 +2,7 @@
 // Optional dreht sich die Ansicht mit dem Handy-Kompass, sodass oben immer die Blickrichtung ist.
 import { horizontal, milkyWayPoints, GALACTIC_CENTER, moonIllumination } from './astro.js';
 import { skyObjectsAt } from './planets.js';
+import { esc } from './tools.js';
 
 const RAD = Math.PI / 180;
 const R = 150;
@@ -12,7 +13,6 @@ function proj(alt, az, rot) {
   return [r * Math.sin(th), -r * Math.cos(th)];
 }
 
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /** Zeichnet die Himmelsansicht als SVG-String. */
 export function skySVG({ t, lat, lng, heading = null, pitch = null, showDso = true }) {

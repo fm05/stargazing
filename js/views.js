@@ -1,6 +1,6 @@
 // Zusätzliche Ansichten: Himmel (Himmelsansicht, Planeten, Deep-Sky, Satelliten, Polarlicht), Wettermodelle,
 // Rechner, Packliste, Fototagebuch, Sichern & Teilen, Spot-Vergleich, Kalender-Export.
-import { geomagneticLatitude, activeMeteorShowers, moonPhaseInfo, azimuthName } from './astro.js';
+import { kpNeeded, activeMeteorShowers, moonPhaseInfo } from './astro.js';
 import { planetsTonight, dsoTonight } from './planets.js';
 import { skySVG, startCompass, stopCompass } from './compass.js';
 import { satellitePasses } from './satellites.js';
@@ -10,13 +10,12 @@ import { rating } from './score.js';
 import { compareFavs } from './spots.js';
 import { lightPollutionAt } from './lightpollution.js';
 import {
-  store, timelapse, panorama, startrails, packingList, makeICS, shareOrDownload,
+  store, esc, timelapse, panorama, startrails, packingList, makeICS, shareOrDownload,
   photoPut, photoGet, photoDel, resizeImage, exportData, importData, spotLink, parseSpot, shareLink, requestPersist,
 } from './tools.js';
 
 let C = null; // Kontext aus app.js
 const $ = (s) => document.querySelector(s);
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const r0 = (x) => (x == null || isNaN(x) ? '–' : Math.round(x));
 const de = (x, d = 1) => (x == null || isNaN(x) ? '–' : x.toLocaleString('de-DE', { maximumFractionDigits: d, minimumFractionDigits: d }));
 
@@ -230,7 +229,10 @@ async function renderSatellites(n, loc, key) {
   const [w0, w1] = nightWindow(n);
   const t0 = Math.max(w0, Date.now() - 600000), t1 = w1;
   if (t1 <= t0) { card.innerHTML = '<h2 class="h2">ISS &amp; Satelliten</h2><p class="small muted">Diese Nacht ist schon vorbei.</p>'; return; }
-  const draw = (res) => {
+  const draw = (all) => {
+    // Zwischengespeicherte Ergebnisse: bereits vorbeigeflogene Überflüge ausblenden
+    const now = Date.now();
+    const res = { ...all, passes: all.passes.filter((p) => p.end > now), starlink: all.starlink.filter((p) => p.end > now) };
     const pass = (p, starlink) => `<li class="objrow"><span class="objicon">${starlink ? '⋯' : '🛰'}</span><div><b>${esc(p.name)}</b> <span class="muted small">${C.fmtT(p.start)}–${C.fmtT(p.end)}</span><br>
       <span class="small">von ${p.startDir} über ${p.maxDir} (${r0(p.maxEl)}° hoch) nach ${p.endDir} · ${Math.round(p.duration / 60)} min${p.mag != null && !starlink ? ` · ca. ${de(p.mag)} mag` : ''}</span></div>${p.maxEl > 40 ? '<span class="dot good">●</span>' : ''}</li>`;
     let html = '<h2 class="h2">ISS &amp; Satelliten</h2>';
@@ -255,23 +257,22 @@ async function renderSatellites(n, loc, key) {
 async function renderAurora(n, loc) {
   const card = $('#auroraCard');
   const s = n.sc.summary;
-  const gm = geomagneticLatitude(loc.lat, loc.lng);
-  const kpNeeded = Math.max(0, (60.5 - Math.abs(gm)) / 2);
+  const kpNeed = kpNeeded(loc.lat, loc.lng);
   const kp = C.state.data?.kp || [];
   const now = Date.now();
   const nowKp = [...kp].reverse().find((k) => k.t <= now);
   const draw = (sw, ov) => {
-    const v = auroraVerdict({ kpNeeded, kpMax: s.kpMax, bz: sw?.bz, speed: sw?.speed, horizon: ov?.horizon });
+    const v = auroraVerdict({ kpNeeded: kpNeed, kpMax: s.kpMax, bz: sw?.bz, speed: sw?.speed, horizon: ov?.horizon });
     const fut = kp.filter((k) => k.t >= now - 3 * 3600000).slice(0, 24);
     const bars = fut.map((k) => {
       const h = Math.max(4, (k.kp / 9) * 60);
-      const c = k.kp >= kpNeeded ? 'good' : k.kp >= kpNeeded - 1 ? 'warn' : 'none';
+      const c = k.kp >= kpNeed ? 'good' : k.kp >= kpNeed - 1 ? 'warn' : 'none';
       return `<div class="kpbar" title="${C.fmtD(k.t, { weekday: 'short' })} ${C.fmtT(k.t)}: Kp ${de(k.kp)}"><i class="c-${c}" style="height:${h}px"></i><small>${C.fmtT(k.t).slice(0, 2)}</small></div>`;
     }).join('');
     card.innerHTML = `<h2 class="h2">Polarlicht</h2>
       <p><b class="badge ${v.cls}">${v.text}</b></p>
       <table class="diag">
-        <tr><td>Kp jetzt / max. in der Nacht</td><td>${nowKp ? de(nowKp.kp) : '–'} / ${s.kpMax != null ? de(s.kpMax) : '–'} <span class="muted">(nötig ≈ ${de(kpNeeded)})</span></td></tr>
+        <tr><td>Kp jetzt / max. in der Nacht</td><td>${nowKp ? de(nowKp.kp) : '–'} / ${s.kpMax != null ? de(s.kpMax) : '–'} <span class="muted">(nötig ≈ ${de(kpNeed)})</span></td></tr>
         <tr><td>Magnetfeld Bz</td><td>${sw?.bz != null ? `${de(sw.bz)} nT` : '–'} <span class="muted">(negativ = günstig, unter −5 gut)</span></td></tr>
         <tr><td>Sonnenwind</td><td>${sw?.speed != null ? `${r0(sw.speed)} km/s` : '–'} <span class="muted">(über 500 = schnell)</span></td></tr>
         <tr><td>OVATION: am Horizont / über dir</td><td>${ov ? `${ov.horizon} % / ${ov.overhead} %` : '–'}</td></tr>
@@ -334,13 +335,12 @@ function renderPack() {
   const n = C.night();
   const loc = C.state.loc;
   const s = n?.sc.summary || {};
-  const gm = loc ? geomagneticLatitude(loc.lat, loc.lng) : 0;
-  const kpNeeded = Math.max(0, (60.5 - Math.abs(gm)) / 2);
+  const kpNeed = loc ? kpNeeded(loc.lat, loc.lng) : 99;
   const showers = n ? activeMeteorShowers(new Date(n.night.midT)).filter((m) => Math.abs(m.daysToPeak) <= 2) : [];
   const items = packingList({
     summary: s, mode: C.state.mode,
     moonPct: n ? Math.round(n.night.illum.fraction * 100) : 0,
-    aurora: s.kpMax != null && s.kpMax >= kpNeeded,
+    aurora: s.kpMax != null && s.kpMax >= kpNeed,
     meteor: showers.length ? `${showers[0].name} (Maximum ${showers[0].daysToPeak === 0 ? 'heute' : `in ${showers[0].daysToPeak} T.`})` : null,
   });
   store.get('packCustom', []).forEach((t, i) => items.push({ id: `c${i}`, text: t, custom: i }));
@@ -410,15 +410,16 @@ async function renderDiary() {
   const diary = store.get('diary', []);
   const box = $('#diaryList');
   if (!diary.length) { box.innerHTML = '<p class="small muted center">Noch keine Einträge.</p>'; return; }
-  box.innerHTML = diary.map((e) => `<div class="card diary" data-id="${e.id}">
+  const stars = (r) => { const n = Math.min(5, Math.max(0, Math.round(+r) || 0)); return '★'.repeat(n) + '☆'.repeat(5 - n); };
+  box.innerHTML = diary.map((e) => `<div class="card diary" data-id="${esc(e.id)}">
       <div class="diary-h"><b>${esc(new Date(e.date + 'T12:00').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }))}</b>
-        <span class="stars">${'★'.repeat(e.rating || 0)}${'☆'.repeat(5 - (e.rating || 0))}</span></div>
+        <span class="stars">${stars(e.rating)}</span></div>
       <div class="small">${esc(e.place)}</div>
       ${e.photo ? '<img class="diary-img" alt="Foto">' : ''}
       ${e.settings ? `<div class="small"><b>Einstellungen:</b> ${esc(e.settings)}</div>` : ''}
       ${e.notes ? `<div class="small">${esc(e.notes).replace(/\n/g, '<br>')}</div>` : ''}
-      ${e.cond ? `<div class="small muted">Vorhersage: ${e.cond.mode === 'mw' ? 'Milchstraße' : 'Sterne'} ${e.cond.score}/100 · Wolken ${e.cond.cloud ?? '–'} % · Mond ${e.cond.moon} % · Bortle ${e.cond.bortle}${e.cond.temp != null ? ` · ${e.cond.temp} °C` : ''}</div>` : ''}
-      <div class="diary-btns">${e.lat != null ? `<button class="link" data-show="${e.id}">Ort öffnen</button>` : ''}<button class="link danger" data-del="${e.id}">Löschen</button></div>
+      ${e.cond ? `<div class="small muted">Vorhersage: ${e.cond.mode === 'mw' ? 'Milchstraße' : 'Sterne'} ${esc(e.cond.score ?? '–')}/100 · Wolken ${esc(e.cond.cloud ?? '–')} % · Mond ${esc(e.cond.moon ?? '–')} % · Bortle ${esc(e.cond.bortle ?? '–')}${e.cond.temp != null ? ` · ${esc(e.cond.temp)} °C` : ''}</div>` : ''}
+      <div class="diary-btns">${e.lat != null ? `<button class="link" data-show="${esc(e.id)}">Ort öffnen</button>` : ''}<button class="link danger" data-del="${esc(e.id)}">Löschen</button></div>
     </div>`).join('');
   box.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => {
     if (!confirm('Eintrag wirklich löschen?')) return;
@@ -434,7 +435,7 @@ async function renderDiary() {
   for (const e of diary.filter((x) => x.photo)) {
     try {
       const src = await photoGet(e.id);
-      const img = box.querySelector(`[data-id="${e.id}"] .diary-img`);
+      const img = box.querySelector(`[data-id="${CSS.escape(e.id)}"] .diary-img`);
       if (img && src) img.src = src; else img?.remove();
     } catch { /* ignore */ }
   }
@@ -540,4 +541,3 @@ async function runCompare() {
   }
 }
 
-export { azimuthName };

@@ -84,6 +84,12 @@ python3 -m http.server 8000
 # dann http://localhost:8000 öffnen
 ```
 
+Selbsttest der wichtigsten Rechnungen (Sonne/Mond, Planeten, Bewertung, Links, Import), ohne Abhängigkeiten:
+
+```bash
+node test.mjs
+```
+
 ## Wie der Score entsteht
 
 Für jede Nachtstunde werden Faktoren zwischen 0 und 1 berechnet (Dunkelheit, Wolken, Niederschlag, Mond, Transparenz, Sichtweite, Feuchte, Wind, Lichtverschmutzung, im Milchstraßen-Modus zusätzlich Höhe und Helligkeit des besten sichtbaren Milchstraßen-Abschnitts) und multipliziert. Der Wert der Nacht ist das beste zusammenhängende 2-Stunden-Fenster ab nautischer Dunkelheit. Die Logik steht in `js/score.js`.

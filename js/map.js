@@ -4,18 +4,15 @@ import { LP_TILE_URL, LP_ATTRIBUTION, LP_ZONES, lightPollutionAt } from './light
 import { reverseGeocode, searchPlaces } from './weather.js';
 import { BORTLE, rating } from './score.js';
 import { findBestSpots, popularSpots, SPOT_TYPES } from './spots.js';
+import { store, esc } from './tools.js';
 
 let map = null, lpLayer = null, locMarker = null, pickMarker = null, opts = null;
-let satOverlay = null, satTimer = null, radarLayers = [], radarFrames = [], radarIdx = 0, radarPlay = null;
+let satOverlay = null, satTimer = null, satSeq = 0, radarLayers = [], radarFrames = [], radarIdx = 0, radarPlay = null, radarSeq = 0;
 let spotLayer = null;
 let picked = null;
 const $ = (s) => document.querySelector(s);
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const store = {
-  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } },
-};
-const hhmm = (d) => d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+// Uhrzeit in der Zeitzone des Standorts (kommt aus app.js)
+const hhmm = (ms) => opts.fmtT(ms);
 
 export function setupMap(o) {
   opts = o;
@@ -166,13 +163,13 @@ function satTime() {
 }
 function updateSatLabel(extra = '') {
   const t = satTime();
-  $('#satLabel').textContent = (t ? `${hhmm(t)} Uhr` : 'neuestes Bild') + extra;
+  $('#satLabel').textContent = (t ? `${hhmm(t.getTime())} Uhr` : 'neuestes Bild') + extra;
 }
 function scheduleSat(ms) { clearTimeout(satTimer); satTimer = setTimeout(loadSat, ms); }
 function applySat() {
   const on = $('#mapSatToggle').checked;
   $('#satCtl').hidden = !on;
-  if (!on) { satOverlay?.remove(); satOverlay = null; return; }
+  if (!on) { satSeq++; satOverlay?.remove(); satOverlay = null; return; }
   updateSatLabel();
   loadSat();
 }
@@ -195,18 +192,20 @@ function loadSat() {
   });
   if (t) params.set('time', t.toISOString().replace(/\.\d{3}Z$/, 'Z'));
   const url = `${SAT_WMS}?${params}`;
+  // Jede neue Anfrage macht ältere ungültig – sonst überschreibt ein langsameres altes Bild das neue
+  const seq = ++satSeq;
   updateSatLabel(' · lädt …');
   const slow = setTimeout(() => { if ($('#satLabel').textContent.includes('lädt')) updateSatLabel(' · lädt (der Server rechnet, bis ~30 s) …'); }, 8000);
   const img = new Image();
   img.onload = () => {
     clearTimeout(slow);
-    if (!$('#mapSatToggle').checked) return;
+    if (seq !== satSeq || !$('#mapSatToggle').checked) return;
     const ov = L.imageOverlay(url, b, { pane: 'satPane', opacity: 0.75, className: 'sat-img', attribution: 'Satellit © EUMETSAT' }).addTo(map);
     satOverlay?.remove();
     satOverlay = ov;
     updateSatLabel(inMtg ? ' · Meteosat' : ' · Weltkomposit (3-stündlich)');
   };
-  img.onerror = () => { clearTimeout(slow); updateSatLabel(' · nicht verfügbar – später erneut versuchen'); };
+  img.onerror = () => { clearTimeout(slow); if (seq === satSeq) updateSatLabel(' · nicht verfügbar – später erneut versuchen'); };
   img.src = url;
 }
 
@@ -214,30 +213,35 @@ function loadSat() {
 async function applyRadar() {
   const on = $('#mapRadarToggle').checked;
   $('#radarCtl').hidden = !on;
+  const seq = ++radarSeq;
   if (!on) { stopRadar(); radarLayers.forEach((l) => l.remove()); radarLayers = []; return; }
   $('#radarLabel').textContent = 'lädt …';
   try {
     const r = await fetch('https://api.rainviewer.com/public/weather-maps.json');
     const j = await r.json();
+    if (seq !== radarSeq) return; // inzwischen aus- oder erneut eingeschaltet
     radarFrames = [...(j.radar?.past || []), ...(j.radar?.nowcast || [])].map((f) => ({ ...f, host: j.host }));
     if (!radarFrames.length) throw new Error('keine Daten');
     const L = window.L;
     radarLayers.forEach((l) => l.remove());
+    // Nur das gezeigte Bild liegt auf der Karte – sonst lädt jedes Verschieben die Kacheln aller 13 Bilder
     radarLayers = radarFrames.map((f) => L.tileLayer(`${f.host}${f.path}/256/{z}/{x}/{y}/2/1_1.png`, {
-      pane: 'radarPane', opacity: 0, maxNativeZoom: 7, maxZoom: 19, attribution: 'Radar © RainViewer',
-    }).addTo(map));
+      pane: 'radarPane', opacity: 0.75, maxNativeZoom: 7, maxZoom: 19, attribution: 'Radar © RainViewer',
+    }));
     $('#radarTime').max = String(radarFrames.length - 1);
     $('#radarTime').value = String(radarFrames.length - 1);
     showRadarFrame(radarFrames.length - 1);
   } catch {
-    $('#radarLabel').textContent = 'nicht verfügbar';
+    if (seq === radarSeq) $('#radarLabel').textContent = 'nicht verfügbar';
   }
 }
 function showRadarFrame(i) {
   radarIdx = i;
-  radarLayers.forEach((l, k) => l.setOpacity(k === i ? 0.75 : 0));
+  radarLayers.forEach((l, k) => {
+    if (k === i) { if (!map.hasLayer(l)) l.addTo(map); } else if (map.hasLayer(l)) l.remove();
+  });
   const f = radarFrames[i];
-  if (f) $('#radarLabel').textContent = `${hhmm(new Date(f.time * 1000))} Uhr`;
+  if (f) $('#radarLabel').textContent = `${hhmm(f.time * 1000)} Uhr`;
   $('#radarTime').value = String(i);
 }
 function toggleRadarPlay() {
@@ -267,8 +271,8 @@ async function runSpots(mode) {
       const top = res.slice(0, 8);
       top.forEach((s, i) => addSpot(s, i, {
         badge: s.score, cls: rating(s.score).cls,
-        line: `Bortle ${s.zone.bortle} · ☁︎ ${s.cloud != null ? Math.round(s.cloud) : '–'} %${s.start ? ` · ab ${hhmm(new Date(s.start))}` : ''}`,
-        extra: `<b>Score ${s.score}</b> (${rating(s.score).text}) · Wolken ${s.cloud != null ? Math.round(s.cloud) : '–'} %${s.start ? ` · beste Zeit ${hhmm(new Date(s.start))}–${hhmm(new Date(s.end))}` : ''}`,
+        line: `Bortle ${s.zone.bortle} · ☁︎ ${s.cloud != null ? Math.round(s.cloud) : '–'} %${s.start ? ` · ab ${hhmm(s.start)}` : ''}`,
+        extra: `<b>Score ${s.score}</b> (${rating(s.score).text}) · Wolken ${s.cloud != null ? Math.round(s.cloud) : '–'} %${s.start ? ` · beste Zeit ${hhmm(s.start)}–${hhmm(s.end)}` : ''}`,
       }));
       nameSpots(top);
       // übrige Punkte als kleine Punkte zur Orientierung

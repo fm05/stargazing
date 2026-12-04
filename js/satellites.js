@@ -1,6 +1,7 @@
 // Sichtbare Überflüge von ISS, Tiangong und Hubble sowie frisch gestarteten Starlink-Zügen.
 // Bahndaten (TLE) von CelesTrak, Bahnberechnung mit satellite.js (SGP4).
 import { sunEquatorial, sunPosition, azimuthName } from './astro.js';
+import { store } from './tools.js';
 
 const RAD = Math.PI / 180;
 const RE = 6371; // Erdradius km
@@ -27,10 +28,8 @@ function parseTLE(text) {
 
 async function fetchTLE(url) {
   const key = 'tle:' + url;
-  try {
-    const c = JSON.parse(localStorage.getItem(key) || 'null');
-    if (c && Date.now() - c.t < CACHE_H * 3600000) return c.d;
-  } catch { /* ignore */ }
+  const cached = store.get(key, null);
+  if (cached && Date.now() - cached.t < CACHE_H * 3600000) return cached.d;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 15000);
   try {
@@ -38,11 +37,11 @@ async function fetchTLE(url) {
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const d = parseTLE(await r.text());
     if (!d.length) throw new Error('keine Bahndaten');
-    try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), d })); } catch { /* voll */ }
+    store.set(key, { t: Date.now(), d });
     return d;
   } catch (e) {
     // veraltete Daten sind besser als keine (TLE bleiben einige Tage brauchbar)
-    try { const c = JSON.parse(localStorage.getItem(key) || 'null'); if (c) return c.d; } catch { /* ignore */ }
+    if (cached) return cached.d;
     throw e;
   } finally { clearTimeout(timer); }
 }

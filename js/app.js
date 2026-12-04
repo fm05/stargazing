@@ -1,5 +1,5 @@
 import {
-  analyzeNight, moonPhaseInfo, azimuthName, geomagneticLatitude, nextMilkyWaySeason,
+  analyzeNight, moonPhaseInfo, azimuthName, kpNeeded, nextMilkyWaySeason,
   nextNewMoon, activeMeteorShowers, moonIllumination, gcCulmination,
 } from './astro.js';
 import {
@@ -9,12 +9,9 @@ import { scoreNight, rating, BORTLE, SEEING_TEXT } from './score.js';
 import { lightPollutionAt } from './lightpollution.js';
 import { setupMap, refreshMapLocation, invalidateMap } from './map.js';
 import { initViews, onViewShown, modelsCard, modelAgreement, heroActions, renderSky, shareSpot } from './views.js';
+import { store, esc } from './tools.js';
 
-// ---------- Zustand & Speicher ----------
-const store = {
-  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } },
-};
+// ---------- Zustand ----------
 
 const state = {
   loc: store.get('loc', null),
@@ -26,12 +23,10 @@ const state = {
   nightIdx: 0,
   data: null,
   nights: [],
-  loading: false,
 };
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const round = (x, d = 0) => (x == null || isNaN(x) ? '–' : (Math.round(x * 10 ** d) / 10 ** d).toLocaleString('de-DE'));
 const locKey = (l) => `${l.lat.toFixed(2)},${l.lng.toFixed(2)}`;
 // Bortle pro Ort: Zahl (manuell, alte Version) oder { v, auto, zone }
@@ -42,15 +37,25 @@ const bortleEntry = (l = state.loc) => {
 };
 const bortle = (l) => bortleEntry(l)?.v || 4;
 
-// Zeitformat in der Zeitzone des Standorts
+// Zeitformat in der Zeitzone des Standorts. Mit dem Zonennamen (z. B. "Europe/Berlin") stimmt es auch
+// über eine Sommer-/Winterzeit-Umstellung hinweg; der feste Versatz ist nur der Rückfall.
 const off = () => (state.data?.forecast?.utcOffset ?? -new Date().getTimezoneOffset() * 60) * 1000;
+const tzOpts = () => {
+  const tz = state.data?.forecast?.timezone;
+  if (tz) { try { new Intl.DateTimeFormat('de-DE', { timeZone: tz }); return { timeZone: tz }; } catch { /* unbekannte Zone */ } }
+  return null;
+};
 const fmtT = (ms) => {
   if (ms == null) return '–';
+  const tz = tzOpts();
+  if (tz) return new Date(ms).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', ...tz });
   const d = new Date(ms + off());
   return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
 };
-const fmtD = (ms, opts = { weekday: 'short', day: 'numeric', month: 'numeric' }) =>
-  new Date(ms + off()).toLocaleDateString('de-DE', { ...opts, timeZone: 'UTC' });
+const fmtD = (ms, opts = { weekday: 'short', day: 'numeric', month: 'numeric' }) => {
+  const tz = tzOpts();
+  return tz ? new Date(ms).toLocaleDateString('de-DE', { ...opts, ...tz }) : new Date(ms + off()).toLocaleDateString('de-DE', { ...opts, timeZone: 'UTC' });
+};
 const fmtDur = (min) => `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, '0')} min`;
 
 
@@ -78,6 +83,7 @@ function init() {
     onSelect: (loc) => setLocation(loc),
     onSaveFav: (loc) => saveFav(loc),
     onShare: (spot) => shareSpot(spot),
+    fmtT,
     getNightCtx: () => {
       const n = state.nights[state.nightIdx];
       if (!n) return null;
@@ -99,9 +105,7 @@ function init() {
   $('#locBtn').addEventListener('click', () => showView('settings'));
   $('#redBtn').addEventListener('click', () => { state.red = !state.red; store.set('red', state.red); applyRed(); });
 
-  const standalone = window.navigator.standalone || matchMedia('(display-mode: standalone)').matches;
-  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
-  if (ios && !standalone && !store.get('installHidden', false)) $('#installHint').hidden = false;
+  if (isIOS && !isStandalone() && !store.get('installHidden', false)) $('#installHint').hidden = false;
   $('#installClose').addEventListener('click', () => { $('#installHint').hidden = true; store.set('installHidden', true); });
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -212,7 +216,6 @@ async function useGPS() {
     if (!state.loc) {
       const ip = await ipLocation();
       if (ip) {
-        state.pendingHelp = true;
         setLocation({ ...ip, name: `${ip.name} (ungefähr)`, approx: true });
         setStatus('Kein GPS-Zugriff – vorläufig ungefährer Ort über die Internetverbindung. Für genaue Werte tippe unter „Karte“ auf deinen Ort.', true);
       }
@@ -388,7 +391,6 @@ async function load(force) {
   if (!force && state.data && state.data.key === locKey(state.loc) && Date.now() - state.data.fetched < 20 * 60000) return;
   const seq = ++loadSeq;
   const key = locKey(state.loc);
-  state.loading = true;
   $('#refreshBtn').classList.add('spin');
   setStatus(state.data ? '' : 'Lade Wetter- und Himmelsdaten …');
 
@@ -410,7 +412,7 @@ async function load(force) {
     if (state.data) setStatus(`Offline – zeige gespeicherte Daten vom ${new Date(state.data.fetched).toLocaleString('de-DE')}.`, true);
     else setStatus('Wetterdaten konnten nicht geladen werden. Prüfe die Internetverbindung und tippe auf ↻.', true);
   } finally {
-    if (seq === loadSeq) { state.loading = false; $('#refreshBtn').classList.remove('spin'); }
+    if (seq === loadSeq) $('#refreshBtn').classList.remove('spin');
   }
   if (state.data && state.data.key === locKey(state.loc)) { computeNights(); render(); }
 }
@@ -562,7 +564,7 @@ function renderTonight() {
         bewertet wird daher der hellste sichtbare Abschnitt des Bandes. Dieser ist lichtschwächer, bei dunklem Himmel aber gut fotografierbar.
         <span id="mwNext" class="muted"></span>`;
       setTimeout(() => {
-        const n = nextMilkyWaySeason(start, state.loc.lat, state.loc.lng);
+        const n = mwSeason(start, state.loc.lat, state.loc.lng);
         const t = document.getElementById('mwNext');
         if (t) t.textContent = n ? ` Nächste Saison für das Zentrum ab ca. ${fmtD(n.t, { day: 'numeric', month: 'long', year: 'numeric' })}.` : '';
       }, 0);
@@ -610,12 +612,11 @@ function renderTonight() {
     `${BORTLE[bortle()].label}<br>${be?.auto ? `Automatisch aus Karte (Zone ${esc(be.zone)})` : be ? 'Manuell eingestellt' : 'Standardwert – noch nicht ermittelt'}<br><a href="#" data-goto="map">Karte ›</a> · <a href="#" data-goto="settings">Ändern ›</a>`));
 
   // Polarlicht
-  const gm = geomagneticLatitude(state.loc.lat, state.loc.lng);
-  const kpNeeded = Math.max(0, (60.5 - Math.abs(gm)) / 2);
+  const kpNeed = kpNeeded(state.loc.lat, state.loc.lng);
   const kpTxt = s.kpMax != null ? round(s.kpMax, 1) : '–';
-  const auroraLvl = s.kpMax == null ? 'none' : s.kpMax >= kpNeeded + 1 ? 'good' : s.kpMax >= kpNeeded ? 'warn' : 'crit';
+  const auroraLvl = s.kpMax == null ? 'none' : s.kpMax >= kpNeed + 1 ? 'good' : s.kpMax >= kpNeed ? 'warn' : 'crit';
   tiles.push(tile('Polarlicht', `Kp ${kpTxt}`, auroraLvl,
-    `Für deinen Ort nötig: ca. Kp ${round(kpNeeded, 1)}<br>${s.kpMax == null ? 'Vorhersage nur für ~3 Tage' : s.kpMax >= kpNeeded ? '✨ Polarlicht am Nordhorizont möglich!' : 'Kein Polarlicht zu erwarten'}`, true));
+    `Für deinen Ort nötig: ca. Kp ${round(kpNeed, 1)}<br>${s.kpMax == null ? 'Vorhersage nur für ~3 Tage' : s.kpMax >= kpNeed ? '✨ Polarlicht am Nordhorizont möglich!' : 'Kein Polarlicht zu erwarten'}`, true));
 
   // Meteorströme
   const showers = activeMeteorShowers(new Date(night.midT));
@@ -644,6 +645,14 @@ function renderTonight() {
   const foot = el('p', 'small muted center');
   foot.textContent = state.data ? `Stand ${new Date(state.data.fetched).toLocaleString('de-DE', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'numeric' })} · Höhe ${round(state.data.forecast.elevation)} m · ${state.data.forecast.timezone}` : '';
   root.append(foot);
+}
+
+/** Beginn der nächsten Milchstraßenzentrum-Saison – teuer (bis 370 Tage Suche), daher je Ort und Nacht gemerkt. */
+const mwSeasonCache = new Map();
+function mwSeason(start, lat, lng) {
+  const key = `${start}|${lat.toFixed(2)},${lng.toFixed(2)}`;
+  if (!mwSeasonCache.has(key)) mwSeasonCache.set(key, nextMilkyWaySeason(start, lat, lng));
+  return mwSeasonCache.get(key);
 }
 
 function tile(title, value, cls, detail, wide = false) {
@@ -679,8 +688,8 @@ function chartCard(night, sc) {
   let ticks = '';
   const firstH = Math.ceil(t0 / 3600000) * 3600000;
   for (let t = firstH; t <= t1; t += 3600000) {
-    const hh = new Date(t + off()).getUTCHours();
-    if (hh % 2 === 0) ticks += `<text x="${x(t)}" y="${H - 8}" class="axis" text-anchor="middle">${String(hh).padStart(2, '0')}</text>`;
+    const hh = fmtT(t).slice(0, 2);
+    if (+hh % 2 === 0) ticks += `<text x="${x(t)}" y="${H - 8}" class="axis" text-anchor="middle">${hh}</text>`;
   }
   const nowX = Date.now() >= t0 && Date.now() <= t1 ? `<line x1="${x(Date.now())}" x2="${x(Date.now())}" y1="${T}" y2="${H - B}" class="nowline"/>` : '';
   const maxMoon = pts.reduce((a, p) => (p.moon > a.moon ? p : a), pts[0]);
@@ -941,7 +950,7 @@ function saveFav(loc) {
   if (!name) return false;
   state.favs = state.favs.filter((f) => locKey(f) !== locKey(loc));
   state.favs.push({ lat: loc.lat, lng: loc.lng, name });
-  store.set('favs', state.favs);
+  if (!store.set('favs', state.favs)) { toast('Speichern fehlgeschlagen – Speicher voll oder gesperrt. Bitte unter Mehr › Sichern exportieren.'); return false; }
   if (state.loc && locKey(state.loc) === locKey(loc)) { state.loc = { ...state.loc, name }; store.set('loc', state.loc); }
   updateLocUI();
   return true;

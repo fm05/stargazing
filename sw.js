@@ -1,5 +1,5 @@
 // Service Worker: App-Dateien offline verfügbar, API-Anfragen immer frisch (mit Offline-Fallback).
-const VERSION = 'v6';
+const VERSION = 'v7';
 const SHELL = [
   './', 'index.html', 'css/style.css', 'js/app.js', 'js/astro.js', 'js/weather.js', 'js/score.js',
   'js/lightpollution.js', 'js/map.js', 'js/planets.js', 'js/satellites.js', 'js/aurora.js', 'js/spots.js',
@@ -27,7 +27,11 @@ self.addEventListener('fetch', (e) => {
     // Network-first für eigene Dateien, damit Updates sofort ankommen; Cache als Fallback
     e.respondWith(
       fetch(e.request)
-        .then((r) => { const copy = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); return r; })
+        .then((r) => {
+          // Nur erfolgreiche Antworten speichern – eine Fehlerseite darf die gute Offline-Kopie nicht ersetzen
+          if (r.ok) { const copy = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); }
+          return r;
+        })
         .catch(() => caches.match(e.request).then((r) => r || caches.match('index.html')))
     );
   }
