@@ -227,6 +227,7 @@
         <button class="menu-item" data-goto="diary"><span>📓</span><b>Fototagebuch</b><small>Nächte, Einstellungen &amp; Fotos festhalten</small></button>
         <button class="menu-item" data-goto="data"><span>💾</span><b>Sichern &amp; Teilen</b><small>Export, Import, Spot-Links, Speicher</small></button>
         <button class="menu-item" data-goto="settings"><span>⚙︎</span><b>Standort &amp; Einstellungen</b><small>Ort, Lieblingsorte, Bortle, Rotlicht</small></button>
+        <button class="menu-item" data-goto="about"><span>ⓘ</span><b>Über die App &amp; Datenquellen</b><small>Woher die Daten kommen, Datenschutz, Open Source</small></button>
       </div>
     </section>
 
@@ -259,6 +260,61 @@
         </form>
       </div>
       <div id="diaryList"></div>
+    </section>
+
+    <!-- Über die App -->
+    <section class="view" id="view-about" aria-label="Über die App und Datenquellen">
+      <button class="back" data-goto="more">‹ Mehr</button>
+      <h1 class="h1">Über die App</h1>
+      <div class="card prose">
+        <p><b>Sternenhimmel</b> ist ein privates, nicht kommerzielles Hobbyprojekt. Es gibt keine Werbung, keine Bezahlfunktionen und keine Konten.</p>
+        <p>Die App ist <b>Open Source</b> unter der MIT-Lizenz. Den vollständigen Quellcode findest du auf <a href="https://github.com/fm05/stargazing" target="_blank" rel="noopener">GitHub</a>.</p>
+      </div>
+
+      <div class="card prose">
+        <h2 class="h2">Ohne Gewähr</h2>
+        <p>Alle Angaben sind Vorhersagen und Berechnungen aus frei verfügbaren Daten. Sie können falsch oder veraltet sein. Die App ersetzt keinen Wetterbericht und keine Ortskenntnis.</p>
+        <p>Nachts im Gelände bist du selbst für deine Sicherheit verantwortlich: Wege, Wetterumschwünge, Kälte, Privatgrund und Schutzgebiete. Die Nutzung erfolgt auf eigenes Risiko.</p>
+      </div>
+
+      <div class="card prose">
+        <h2 class="h2">Datenschutz</h2>
+        <p>Die App hat <b>keinen eigenen Server</b>, setzt <b>keine Cookies</b> und nutzt <b>kein Tracking</b>. Deine Spots, Einstellungen und dein Tagebuch liegen nur im Speicher dieses Browsers. Sie verlassen das Gerät nur, wenn du sie selbst exportierst oder teilst.</p>
+        <p>Für Wetter, Karten und Himmelsdaten fragt dein Browser die folgenden Dienste direkt ab. Dabei erhalten sie, wie bei jedem Webseitenaufruf, deine <b>IP-Adresse</b> und die genannten Angaben:</p>
+        <table class="srcs">
+          <tr><th>Dienst</th><th>Erhält</th></tr>
+          <tr><td>GitHub Pages (Hosting)</td><td>Aufruf der App</td></tr>
+          <tr><td>Open-Meteo (Schweiz)</td><td>Koordinaten deines Orts bzw. von Spots, Suchbegriffe</td></tr>
+          <tr><td>Bright Sky (Deutschland)</td><td>Koordinaten (für die nächste Wetterstation)</td></tr>
+          <tr><td>BigDataCloud</td><td>Koordinaten (für den Ortsnamen); ohne GPS: ungefährer Ort aus der IP-Adresse</td></tr>
+          <tr><td>OpenStreetMap (Karte, Nominatim)</td><td>angezeigter Kartenausschnitt, Koordinaten, Suchbereich</td></tr>
+          <tr><td>EUMETSAT, RainViewer</td><td>angezeigter Kartenausschnitt (nur bei eingeschalteter Ebene)</td></tr>
+          <tr><td>D. Lorenz (GitHub Pages)</td><td>Kartenkacheln rund um deinen Ort</td></tr>
+          <tr><td>NOAA, CelesTrak</td><td>keine Ortsangaben</td></tr>
+        </table>
+        <p class="small muted">Den GPS-Standort fragt die App nur mit deiner Erlaubnis ab. Er wird nur auf dem Gerät gespeichert. Mit „Website-Daten löschen“ in den Browser-Einstellungen oder durch Entfernen der App ist alles weg.</p>
+      </div>
+
+      <div class="card prose">
+        <h2 class="h2">Datenquellen &amp; Lizenzen</h2>
+        <table class="srcs">
+          <tr><th>Was</th><th>Quelle</th></tr>
+          <tr><td>Wettervorhersage, Höhenwinde, Wettermodelle</td><td><a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0) mit Modellen von DWD (ICON), ECMWF, NOAA (GFS) und Météo-France</td></tr>
+          <tr><td>Aerosole, Saharastaub</td><td>Open-Meteo, Daten von Copernicus CAMS</td></tr>
+          <tr><td>Ortssuche</td><td>Open-Meteo Geocoding, Daten von GeoNames (CC BY 4.0)</td></tr>
+          <tr><td>Geländehöhen (Horizont, Motiv)</td><td>Open-Meteo, Copernicus DEM GLO-90 (© DLR e.V. 2010–2014 und © Airbus Defence and Space GmbH 2014–2018, bereitgestellt im Rahmen von COPERNICUS durch die Europäische Union – ESA)</td></tr>
+          <tr><td>Live-Messwerte</td><td><a href="https://brightsky.dev" target="_blank" rel="noopener">Bright Sky</a>, Datenbasis: Deutscher Wetterdienst</td></tr>
+          <tr><td>Wolken-Satellitenbild</td><td>© <a href="https://view.eumetsat.int" target="_blank" rel="noopener">EUMETSAT</a> (Meteosat)</td></tr>
+          <tr><td>Regenradar</td><td><a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></td></tr>
+          <tr><td>Polarlicht, Kp-Index, Sonnenwind</td><td><a href="https://www.swpc.noaa.gov" target="_blank" rel="noopener">NOAA Space Weather Prediction Center</a> (gemeinfrei)</td></tr>
+          <tr><td>Lichtverschmutzung</td><td><a href="https://djlorenz.github.io/astronomy/lp/" target="_blank" rel="noopener">Light Pollution Atlas</a> von David J. Lorenz, auf Basis von VIIRS-Nachtlichtern (Earth Observation Group, Payne Institute)</td></tr>
+          <tr><td>Karte, beliebte Spots, Ortsnamen</td><td>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a> (ODbL), Nominatim; Ortsnamen auch über BigDataCloud</td></tr>
+          <tr><td>Satellitenbahnen</td><td><a href="https://celestrak.org" target="_blank" rel="noopener">CelesTrak</a> (T. S. Kelso)</td></tr>
+          <tr><td>Sonne, Mond, Planeten, Milchstraße, Meteorströme</td><td>Lokal im Browser berechnet: Formeln nach J. Meeus und SunCalc, Planetenbahnen nach JPL (E. M. Standish), Helligkeiten nach Mallama &amp; Hilton, Meteorströme nach IMO</td></tr>
+          <tr><td>Programmbibliotheken</td><td><a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a> (BSD-2), <a href="https://github.com/shashwatak/satellite-js" target="_blank" rel="noopener">satellite.js</a> (MIT)</td></tr>
+        </table>
+        <p class="small muted">Vielen Dank an alle, die diese Daten frei zur Verfügung stellen. Die Nutzung erfolgt im Rahmen der jeweiligen Nutzungsbedingungen. Die Dienste können sich jederzeit ändern oder ausfallen.</p>
+      </div>
     </section>
 
     <!-- Sichern & Teilen -->

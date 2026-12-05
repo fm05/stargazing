@@ -104,3 +104,15 @@ Der Selbsttest läuft auch automatisch bei jedem Push (GitHub Actions, `.github/
 ## Wie der Score entsteht
 
 Für jede Nachtstunde werden Faktoren zwischen 0 und 1 berechnet (Dunkelheit, Wolken, Niederschlag, Mond, Transparenz, Sichtweite, Feuchte, Wind, Lichtverschmutzung, im Milchstraßen-Modus zusätzlich Höhe und Helligkeit des besten sichtbaren Milchstraßen-Abschnitts) und multipliziert. Der Wert der Nacht ist das beste zusammenhängende 2-Stunden-Fenster ab nautischer Dunkelheit. Die Logik steht in `js/score.js`.
+
+## Datenschutz
+
+Die App hat keinen eigenen Server, setzt keine Cookies und nutzt kein Tracking. Spots, Einstellungen und Tagebuch liegen nur im Browser-Speicher des Geräts (localStorage/IndexedDB). Für Wetter-, Karten- und Himmelsdaten fragt der Browser die oben genannten Dienste direkt ab; diese erhalten dabei die IP-Adresse und – je nach Dienst – die Koordinaten des gewählten Orts bzw. den Kartenausschnitt. Details stehen in der App unter *Mehr › Über die App & Datenquellen*.
+
+## Haftung
+
+Privates, nicht kommerzielles Hobbyprojekt. Alle Angaben sind Vorhersagen und Berechnungen ohne Gewähr; die Nutzung erfolgt auf eigenes Risiko.
+
+## Lizenz
+
+Open Source unter der [MIT-Lizenz](LICENSE). Mitgelieferte Bibliotheken: Leaflet (BSD-2-Clause), satellite.js (MIT). Die Daten der genannten Dienste unterliegen deren eigenen Lizenzen und Nutzungsbedingungen.

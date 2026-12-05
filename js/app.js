@@ -1126,7 +1126,7 @@ function setupTabs() {
   try { localStorage.removeItem('cache'); } catch { /* alter Cache der ersten Version */ }
 }
 let currentView = 'tonight';
-const PARENT_TAB = { camera: 'more', settings: 'more', pack: 'more', diary: 'more', data: 'more' };
+const PARENT_TAB = { camera: 'more', settings: 'more', pack: 'more', diary: 'more', data: 'more', about: 'more' };
 function showView(v) {
   currentView = v;
   document.querySelectorAll('.view').forEach((s) => s.classList.toggle('active', s.id === `view-${v}`));
