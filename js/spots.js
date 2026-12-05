@@ -65,95 +65,79 @@ export async function findBestSpots({ center, radiusKm, night, nightIdx, mode, n
   return results;
 }
 
-const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
-
 const TYPE = {
   darksky: { label: 'Sternenpark / Dark-Sky-Gebiet', icon: '✦', bonus: 0.35 },
   observatory: { label: 'Sternwarte / Observatorium', icon: '🔭', bonus: 0.15 },
-  planetarium: { label: 'Planetarium', icon: '🪐', bonus: 0 },
   tower: { label: 'Aussichtsturm', icon: '🗼', bonus: 0.1 },
   viewpoint: { label: 'Aussichtspunkt', icon: '⛰️', bonus: 0.1 },
   peak: { label: 'Gipfel', icon: '🏔️', bonus: 0.08 },
 };
 export const SPOT_TYPES = TYPE;
 
-function classify(tags) {
-  const name = (tags.name || '').toLowerCase();
-  if (tags.dark_sky || /sternenpark|sternpark|dark sky|lichtschutzgebiet|sternenregion|starlight/.test(name)) return 'darksky';
-  // Schutzgebiete/Parks nur, wenn sie wirklich Sternenparks sind (nicht z. B. "Sternberger Seenland")
-  if (tags.boundary === 'protected_area' || tags.leisure === 'park') return null;
-  if (tags.amenity === 'planetarium' || /planetarium/.test(name)) return 'planetarium';
-  if (tags.man_made === 'observatory' || /sternwarte|observatori/.test(name)) return 'observatory';
-  if (tags.man_made === 'tower') return 'tower';
-  if (tags.natural === 'peak') return 'peak';
-  return 'viewpoint';
+// Nominatim (OpenStreetMap-Suche): "[key=value]" sucht gezielt nach Objektarten, max. 40 Treffer je Anfrage.
+// Overpass wäre ausführlicher, lief aber im Alltag oft in Zeitüberschreitungen.
+const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
+const NOT_A_SPOT = new Set(['highway', 'railway', 'public_transport', 'shop']);
+export const SPOT_QUERIES = [
+  { q: '[tourism=viewpoint]', type: 'viewpoint' },
+  { q: '[natural=peak]', type: 'peak' },
+  { q: '[man_made=tower]', type: 'tower', keep: (x) => x.extratags?.['tower:type'] === 'observation' },
+  { q: 'Sternwarte', type: 'observatory', wide: true },
+  { q: 'Sternenpark', type: 'darksky', wide: true },
+];
+
+/** Wandelt Nominatim-Treffer in Spots um (ohne Bushaltestellen, Parkplätze & Co., nur innerhalb des Radius). */
+export function toSpots(results, query, center, radiusKm) {
+  const out = [];
+  for (const x of results) {
+    const lat = parseFloat(x.lat), lng = parseFloat(x.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || NOT_A_SPOT.has(x.category) || x.type === 'parking') continue;
+    if (query.keep && !query.keep(x)) continue;
+    if (distanceKm(center, { lat, lng }) > radiusKm) continue;
+    const ele = parseFloat(x.extratags?.ele);
+    out.push({ lat, lng, name: x.name || TYPE[query.type].label, type: query.type, ele: Number.isFinite(ele) ? ele : null, osm: `${x.osm_type}/${x.osm_id}` });
+  }
+  return out;
 }
 
-/** Eine Overpass-Abfrage mit Zeitlimit; probiert nacheinander die Server durch. */
-async function overpass(query, startAt = 0) {
-  let lastErr = null;
-  for (let k = 0; k < OVERPASS.length; k++) {
-    const ep = OVERPASS[(startAt + k) % OVERPASS.length];
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 28000);
-    try {
-      const res = await fetch(ep, { method: 'POST', body: 'data=' + encodeURIComponent(query), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ctrl.signal });
-      if (res.status === 429 || res.status === 504) throw new Error('Server ausgelastet');
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const j = await res.json();
-      // Overpass meldet Zeitüberschreitungen teils als "remark" bei Status 200
-      if (j.remark && /timed out|out of memory/i.test(j.remark) && !(j.elements || []).length) throw new Error('Server-Zeitlimit');
-      return j.elements || [];
-    } catch (e) {
-      lastErr = e.name === 'AbortError' ? new Error('Zeitüberschreitung') : e;
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-  throw lastErr || new Error('offline?');
+async function nominatim(q, center, radiusKm) {
+  const dLat = radiusKm / KM_LAT, dLng = radiusKm / kmLng(center.lat);
+  const params = new URLSearchParams({
+    q, format: 'jsonv2', limit: '40', bounded: '1', extratags: '1', 'accept-language': 'de',
+    viewbox: [center.lng - dLng, center.lat + dLat, center.lng + dLng, center.lat - dLat].map((v) => v.toFixed(4)).join(','),
+  });
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 15000);
+  try {
+    const r = await fetch(`${NOMINATIM}?${params}`, { signal: ctrl.signal });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return await r.json();
+  } finally { clearTimeout(timer); }
 }
 
 /**
  * Beliebte Orte aus OpenStreetMap: Sternenparks, Sternwarten, Aussichtspunkte, Aussichtstürme, Gipfel.
  * Bewertet nach Dunkelheit (Atlas), Typ (freie Sicht) und Entfernung.
- * Die Abfragen filtern zuerst nach Objekttyp (schnell über den Index) und erst danach nach Namen –
- * eine reine Namenssuche über alle Objekte ist für die Server zu teuer.
  */
 export async function popularSpots({ center, radiusKm, onProgress }) {
-  const r = Math.round(radiusKm * 1000), r2 = Math.round(radiusKm * 1500);
-  const a = `${center.lat.toFixed(4)},${center.lng.toFixed(4)}`;
-  const qMain = `[out:json][timeout:22];(
-    nwr["man_made"="observatory"](around:${r2},${a});
-    nwr["amenity"="planetarium"](around:${r2},${a});
-    nwr["boundary"="protected_area"]["name"~"stern|dark sky|lichtschutz",i](around:${r2},${a});
-    nwr["leisure"="park"]["name"~"sternenpark|dark sky",i](around:${r2},${a});
-    nwr["tourism"="viewpoint"]["name"](around:${r},${a});
-    nwr["man_made"="tower"]["tower:type"="observation"](around:${r},${a});
-  );out center tags 400;`;
-  const qPeaks = `[out:json][timeout:22];node["natural"="peak"]["name"]["ele"](around:${r},${a});out tags 250;`;
-  onProgress?.('Spots werden in OpenStreetMap gesucht …');
-  // parallel auf verschiedenen Servern starten (Overpass erlaubt nur wenige gleichzeitige Abfragen je Nutzer)
-  const [main, peaks] = await Promise.allSettled([overpass(qMain, 0), overpass(qPeaks, 1)]);
-  if (main.status === 'rejected' && peaks.status === 'rejected') {
-    throw new Error(`Die OpenStreetMap-Server sind gerade ausgelastet (${main.reason?.message}). Bitte in einer Minute erneut versuchen.`);
+  const elements = [];
+  const failed = [];
+  for (const [k, query] of SPOT_QUERIES.entries()) {
+    onProgress?.(`Suche in OpenStreetMap: ${TYPE[query.type].label} (${k + 1}/${SPOT_QUERIES.length}) …`);
+    if (k) await new Promise((res) => setTimeout(res, 1100)); // Nominatim erlaubt höchstens 1 Anfrage pro Sekunde
+    const r = query.wide ? radiusKm * 1.5 : radiusKm;
+    try { elements.push(...toSpots(await nominatim(query.q, center, r), query, center, r)); } catch { failed.push(TYPE[query.type].label); }
   }
-  const elements = [...(main.value || []), ...(peaks.value || [])];
-  const partial = main.status === 'rejected' ? 'Sternwarten/Aussichtspunkte' : peaks.status === 'rejected' ? 'Gipfel' : null;
-  const data = { elements };
+  if (failed.length === SPOT_QUERIES.length) throw new Error('Die OpenStreetMap-Suche ist gerade nicht erreichbar. Bitte in einer Minute erneut versuchen.');
+  const partial = failed.length ? failed.join(', ') : null;
 
   const seen = new Set();
   const items = [];
-  for (const el of data.elements || []) {
-    const lat = el.lat ?? el.center?.lat, lng = el.lon ?? el.center?.lon;
-    if (lat == null || lng == null) continue;
-    const tags = el.tags || {};
-    const type = classify(tags);
-    if (!type) continue;
-    const name = tags.name || TYPE[type].label;
-    const key = `${name}|${lat.toFixed(2)}|${lng.toFixed(2)}`;
+  for (const it of elements) {
+    const key = `${it.name}|${it.lat.toFixed(2)}|${it.lng.toFixed(2)}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    items.push({ lat, lng, name, type, ele: tags.ele ? parseFloat(tags.ele) : null, tags, osm: `${el.type}/${el.id}` });
+    items.push(it);
   }
   onProgress?.(`${items.length} Orte gefunden – Dunkelheit wird geprüft …`);
   for (const it of items) {

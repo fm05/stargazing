@@ -386,3 +386,58 @@ textarea { font: inherit; font-size: 16px; color: var(--text); background: var(-
   .limits { justify-content: center; }
   .weekrow { grid-template-columns: 64px 46px 1fr; }
 }
+
+/* ---------- Desktop (ab 1024 px): Seitenleiste statt Tableiste, breitere Raster ---------- */
+@media (min-width: 1024px) {
+  :root { --side-w: 220px; }
+  body { padding-left: var(--side-w); }
+  main { max-width: 1180px; padding: 20px 28px 40px; }
+  .tabbar {
+    top: 0; right: auto; width: var(--side-w); display: flex; flex-direction: column; gap: 4px;
+    padding: 20px 12px; border-top: 0; border-right: 1px solid var(--line);
+  }
+  .tabbar::before { content: '✦ Sternenhimmel'; font-weight: 700; font-size: 17px; color: var(--text); padding: 4px 14px 18px; }
+  .tab { flex-direction: row; justify-content: flex-start; gap: 12px; font-size: 15px; padding: 10px 14px; border-radius: 12px; }
+  .tab span { font-size: 18px; width: 22px; text-align: center; }
+  .tab:hover { background: var(--surface); color: var(--text); }
+  .tab.active { background: var(--surface-2); }
+  .topbar { padding: 10px 28px; }
+  .toast { bottom: 24px; margin-left: calc(var(--side-w) / 2); }
+  .card:hover, .tile:hover, .menu-item:hover, .weekrow:hover { border-color: #33406a; }
+
+  /* Nacht: Kopf und Score nebeneinander, Kacheln in 4 Spalten */
+  #tonight { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; align-items: start; }
+  #tonight > * { grid-column: 1 / -1; }
+  #tonight > .nighthead { grid-column: 1; }
+  #tonight > .hero { grid-column: 2; grid-row: span 2; margin: 0 0 12px; }
+  #tonight > .actions { grid-column: 1; align-self: end; }
+  #tonight > .chartcard { grid-column: 1; }
+  #tonight > .hgridcard { grid-column: 2; min-width: 0; }
+  .back { justify-self: start; }
+  .tiles { grid-template-columns: repeat(4, 1fr); }
+  .hgrid td { min-width: 40px; }
+
+  /* Woche: zwei Spalten */
+  #week { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  #week .weekrow { margin: 0; }
+  .mgrid { grid-template-columns: repeat(15, 1fr); }
+
+  /* Himmel: Himmelsansicht links (mitlaufend), Listen rechts */
+  #view-sky.active { display: grid; grid-template-columns: minmax(380px, 1fr) 1fr; gap: 0 16px; align-items: start; }
+  #view-sky > .h1, #view-sky > p { grid-column: 1 / -1; }
+  #view-sky > .card:first-of-type { grid-row: span 4; position: sticky; top: 76px; }
+  .skychart { max-width: 520px; }
+
+  /* Mehr & Unterseiten */
+  .menu { grid-template-columns: repeat(3, 1fr); }
+  #view-camera .tiles { grid-template-columns: repeat(4, 1fr); }
+  #view-camera.active, #view-diary.active, #view-settings.active { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; align-items: start; }
+  #view-camera > .back, #view-camera > .h1, #view-camera > #camResult, #view-camera > .card:first-of-type,
+  #view-diary > .back, #view-diary > .h1, #view-settings > .back, #view-settings > .h1 { grid-column: 1 / -1; }
+  #view-pack, #view-data { max-width: 720px; }
+
+  /* Karte: Panels und Info-Fenster nicht über die ganze Breite */
+  .mapbar { right: auto; width: 560px; }
+  .mappanel, .mapresults { right: auto; width: 420px; }
+  .sheet { right: auto; width: 440px; left: 12px; bottom: 12px; }
+}

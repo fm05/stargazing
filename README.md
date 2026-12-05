@@ -62,7 +62,7 @@ Alle Daten bleiben auf dem Gerät (localStorage/IndexedDB) – es gibt keinen ei
 | Sonnenwind, OVATION-Polarlichtmodell | NOAA SWPC |
 | Wolken-Satellitenbild | EUMETSAT (Meteosat MTG, Infrarot 10,5 µm) |
 | Regenradar | RainViewer |
-| Beliebte Spots | OpenStreetMap (Overpass API) |
+| Beliebte Spots | OpenStreetMap (Nominatim-Suche) |
 | Karte | OpenStreetMap + Leaflet |
 | Ortsnamen | BigDataCloud, Ausweich: OSM Nominatim |
 
@@ -73,6 +73,8 @@ Alle Daten bleiben auf dem Gerät (localStorage/IndexedDB) – es gibt keinen ei
 3. Nach ca. 1 Minute ist die App unter `https://<benutzername>.github.io/stargazing/` erreichbar.
 4. Auf dem iPhone die Adresse in **Safari** öffnen → **Teilen** → **Zum Home-Bildschirm**.
 5. Beim ersten Start die Ortung erlauben.
+
+**Am Computer:** dieselbe Adresse im Browser öffnen – ab 1024 px Breite gibt es ein eigenes Desktop-Layout (Seitenleiste, mehrspaltig). In Chrome/Edge über das Installieren-Symbol in der Adressleiste, in Safari (macOS) über *Ablage › Zum Dock hinzufügen* als eigenes Fenster installierbar.
 
 > GitHub Pages ist für öffentliche Repositories kostenlos; für private Repositories braucht man GitHub Pro.
 > Die Ortung funktioniert nur über HTTPS (bei GitHub Pages automatisch der Fall).

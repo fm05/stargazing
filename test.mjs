@@ -4,6 +4,7 @@ import { analyzeNight, nextNewMoon, moonIllumination, kpNeeded } from './js/astr
 import { planetEquatorial } from './js/planets.js';
 import { scoreNight, rating, estimateSeeing } from './js/score.js';
 import { parseSpot, cleanBackup } from './js/tools.js';
+import { toSpots, SPOT_QUERIES } from './js/spots.js';
 
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} statt ≈ ${b}`);
 const MIN = 60000;
@@ -65,5 +66,24 @@ assert.equal(b.diary[0].rating, 3, 'Bewertung 7 wird auf 3 gesetzt');
 assert.equal(b.diary[0].cond.score, null, 'HTML im Score verworfen');
 assert.equal(b.cam, undefined, 'ungültige Kameradaten verworfen');
 assert.deepEqual(b.photos, {}, 'nur echte Bilddaten als Foto');
+
+// Beliebte Spots: Nominatim-Treffer filtern (keine Haltestellen/Funktürme, nur im Radius)
+const tower = SPOT_QUERIES.find((q) => q.type === 'tower');
+const obs = SPOT_QUERIES.find((q) => q.type === 'observatory');
+const c = { lat: 49.14, lng: 9.22 };
+const hits = [
+  { lat: '49.15', lon: '9.25', name: 'Aussichtsturm A', category: 'man_made', type: 'tower', osm_type: 'way', osm_id: 1, extratags: { 'tower:type': 'observation', ele: '420' } },
+  { lat: '49.15', lon: '9.25', name: 'Funkturm', category: 'man_made', type: 'tower', osm_type: 'way', osm_id: 2, extratags: { 'tower:type': 'communication' } },
+  { lat: '52.5', lon: '13.4', name: 'Aussichtsturm weit weg', category: 'man_made', type: 'tower', osm_type: 'way', osm_id: 3, extratags: { 'tower:type': 'observation' } },
+];
+const t = toSpots(hits, tower, c, 50);
+assert.equal(t.length, 1, 'nur Aussichtsturm im Radius');
+assert.deepEqual([t[0].ele, t[0].osm, t[0].type], [420, 'way/1', 'tower']);
+const o = toSpots([
+  { lat: '49.14', lon: '9.22', name: 'Sternwarte', category: 'highway', type: 'bus_stop', osm_type: 'node', osm_id: 4 },
+  { lat: '49.14', lon: '9.22', name: 'Sternwarte', category: 'amenity', type: 'parking', osm_type: 'node', osm_id: 5 },
+  { lat: '49.14', lon: '9.22', name: 'Sternwarte Heilbronn', category: 'tourism', type: 'attraction', osm_type: 'way', osm_id: 6 },
+], obs, c, 50);
+assert.deepEqual(o.map((x) => x.name), ['Sternwarte Heilbronn'], 'Haltestelle und Parkplatz verworfen');
 
 console.log('Alle Tests bestanden.');

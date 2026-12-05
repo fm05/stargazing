@@ -665,7 +665,7 @@ function tile(title, value, cls, detail, wide = false) {
 
 // ---------- Höhen-Diagramm (Mond & galaktisches Zentrum) ----------
 function chartCard(night, sc) {
-  const card = el('div', 'card');
+  const card = el('div', 'card chartcard');
   card.innerHTML = '<h2 class="h2">Höhe über dem Horizont</h2>';
   const ev = night.events;
   const t0 = (ev.sunset ?? night.samples[0].t) - 3600000;
@@ -744,7 +744,7 @@ function chartCard(night, sc) {
 
 // ---------- Stunden-Matrix ----------
 function hourGrid(sc, mode) {
-  const card = el('div', 'card');
+  const card = el('div', 'card hgridcard');
   card.innerHTML = '<h2 class="h2">Stunde für Stunde</h2><p class="small muted">Wische seitlich für alle Stunden. Farben: <span class="dot good">●</span> gut <span class="dot warn">▲</span> mittel <span class="dot serious">◆</span> schlecht <span class="dot crit">✕</span> sehr schlecht</p>';
   const hours = sc.hours;
   const rows = [

@@ -48,7 +48,7 @@ export function setupMap(o) {
     document.querySelectorAll('#spotsMode [data-sm]').forEach((x) => x.classList.toggle('on', x === b));
     $('#spotsHelp').textContent = spotsMode === 'best'
       ? 'Sucht im Umkreis die dunkelsten Orte und bewertet sie mit der Wettervorhersage für die gewählte Nacht.'
-      : 'Sternenparks, Sternwarten, Aussichtspunkte, Aussichtstürme und Gipfel aus OpenStreetMap – sortiert nach Dunkelheit und Entfernung.';
+      : 'Sternenparks, Sternwarten, Aussichtspunkte, Aussichtstürme und Gipfel aus OpenStreetMap – sortiert nach Dunkelheit und Entfernung. Die Suche dauert etwa 15 Sekunden.';
   }));
   $('#spotsRadius').value = String(store.get('spotsRadius', 50));
   $('#spotsRadius').onchange = (e) => store.set('spotsRadius', parseInt(e.target.value, 10));
@@ -100,12 +100,13 @@ export function setupMap(o) {
 }
 
 function layout() {
-  // Karte exakt zwischen Kopfzeile und Tableiste einpassen
+  // Karte exakt zwischen Kopfzeile und Tableiste (Handy: unten, Desktop: Seitenleiste links) einpassen
   const view = $('#view-map');
-  const top = $('.topbar').getBoundingClientRect().bottom;
-  const bottom = $('.tabbar').offsetHeight;
-  view.style.top = `${top}px`;
-  view.style.bottom = `${bottom}px`;
+  const tb = $('.tabbar').getBoundingClientRect();
+  const side = tb.height > tb.width;
+  view.style.top = `${$('.topbar').getBoundingClientRect().bottom}px`;
+  view.style.bottom = side ? '0' : `${tb.height}px`;
+  view.style.left = side ? `${tb.right}px` : '0';
   map.invalidateSize();
 }
 
@@ -280,8 +281,8 @@ async function runSpots(mode) {
         .on('click', () => pick(s.lat, s.lng, null, `<b>Score ${s.score}</b> · Bortle ${s.zone.bortle} · Wolken ${s.cloud != null ? Math.round(s.cloud) : '–'} %`)).addTo(spotLayer));
     } else {
       const res = await popularSpots({ center: loc, radiusKm, onProgress: status });
-      if (!res.length) { status(res.partial ? `Keine Orte gefunden (${res.partial} konnten nicht geladen werden) – bitte erneut versuchen.` : 'Keine passenden Orte in OpenStreetMap gefunden – größeren Umkreis wählen.'); return; }
-      status(`${res.length} ${res.length === 1 ? 'Ort' : 'Orte'} gefunden${res.length > 1 ? ` · die ${Math.min(15, res.length)} besten für Fotos` : ''}${res.partial ? ` · ${res.partial} gerade nicht verfügbar` : ''}`);
+      if (!res.length) { status(res.partial ? `Keine Orte gefunden (nicht geladen: ${res.partial}) – bitte erneut versuchen.` : 'Keine passenden Orte in OpenStreetMap gefunden – größeren Umkreis wählen.'); return; }
+      status(`${res.length} ${res.length === 1 ? 'Ort' : 'Orte'} gefunden${res.length > 1 ? ` · die ${Math.min(15, res.length)} besten für Fotos` : ''}${res.partial ? ` · nicht geladen: ${res.partial}` : ''}`);
       res.slice(0, 15).forEach((s, i) => addSpot(s, i, {
         icon: SPOT_TYPES[s.type].icon,
         line: `${SPOT_TYPES[s.type].label}${s.zone ? ` · Bortle ${s.zone.bortle}` : ''}${s.ele ? ` · ${Math.round(s.ele)} m` : ''}`,
