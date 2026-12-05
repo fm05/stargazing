@@ -5,6 +5,9 @@ import { planetEquatorial } from './js/planets.js';
 import { scoreNight, rating, estimateSeeing } from './js/score.js';
 import { parseSpot, cleanBackup } from './js/tools.js';
 import { toSpots, SPOT_QUERIES } from './js/spots.js';
+import { computeHorizon, horizonFn, DISTS } from './js/horizon.js';
+import { motifGeometry, planMotif } from './js/planner.js';
+import { zodiacalLight, noctilucentClouds } from './js/astro.js';
 
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} statt ≈ ${b}`);
 const MIN = 60000;
@@ -85,5 +88,31 @@ const o = toSpots([
   { lat: '49.14', lon: '9.22', name: 'Sternwarte Heilbronn', category: 'tourism', type: 'attraction', osm_type: 'way', osm_id: 6 },
 ], obs, c, 50);
 assert.deepEqual(o.map((x) => x.name), ['Sternwarte Heilbronn'], 'Haltestelle und Parkplatz verworfen');
+
+// Horizont: 500 m hoher Berg in 5 km Entfernung ≈ 5,7°, flaches Land ≈ 0°
+const flat = DISTS.map(() => 200);
+const ridge = DISTS.map((d) => (Math.abs(d - 4) < 0.1 || Math.abs(d - 6) < 0.1 ? 700 : 200));
+const hzAlts = computeHorizon(200, [ridge, flat, flat, flat]);
+near(hzAlts[0], 7.1, 0.3, 'Berg 500 m höher in 4 km');
+assert.ok(hzAlts[1] < 0.1 && hzAlts[1] > -0.5, `flaches Land ≈ 0° (ist ${hzAlts[1]})`);
+near(horizonFn([0, 10, 0, 0])(45), 5, 0.01, 'Horizont zwischen zwei Richtungen interpoliert');
+
+// Motiv-Planer: 30-m-Turm 2 km südlich auf gleicher Höhe; Zentrum steht dort höchstens ~12,7° hoch
+const stand = { lat: 48.4, lng: 9.4 };
+const geo = motifGeometry(stand, { lat: 48.382, lng: 9.4 }, 700, 700, 30);
+near(geo.az, 180, 0.5, 'Richtung Süden');
+near(geo.top, 0.8, 0.1, 'Turmspitze 0,8° hoch');
+const mw = planMotif({ stand, geo, target: 'mw', startMs: Date.UTC(2026, 11, 5, 11) });
+assert.ok(mw.length > 30, `Zentrum steht im Sommerhalbjahr regelmäßig darüber (${mw.length})`);
+assert.ok(mw.every((p) => Math.abs(p.daz) <= 3 && p.above >= -0.3 && p.sun <= -15), 'nur dunkle, passende Treffer');
+assert.equal(planMotif({ stand, geo, target: 'moon', startMs: Date.UTC(2026, 11, 5, 11) }).length, 0, 'Mond steht im Süden nie so tief');
+
+// Zodiakallicht: Frühjahr abends im Westen gut, Dezember ungünstig; Nachtwolken nur im Sommer
+const zlMarch = zodiacalLight(analyzeNight(Date.UTC(2027, 2, 6, 11), 52.52, 13.405), 52.52, 13.405);
+assert.ok(zlMarch.abends.alt > 20 && zlMarch.abends.dir.includes('W'), `Zodiakallicht März abends im Westen (${Math.round(zlMarch.abends.alt)}°)`);
+assert.equal(zodiacalLight(night, 52.52, 13.405).abends.quality, 'ungünstig', 'Zodiakallicht November abends ungünstig');
+const nlcJune = noctilucentClouds(analyzeNight(Date.UTC(2026, 5, 28, 10), 52.52, 13.405), 52.52, 13.405);
+assert.ok(nlcJune.peak && nlcJune.dusk && /N/.test(nlcJune.dusk.dir), 'Nachtwolken Ende Juni im Norden');
+assert.equal(noctilucentClouds(night, 52.52, 13.405).possible, false, 'keine Nachtwolken im November');
 
 console.log('Alle Tests bestanden.');

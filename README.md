@@ -5,22 +5,27 @@ Web-App (PWA) fürs iPhone, die für deinen Standort berechnet, wie gut die Chan
 ## Funktionen
 
 **Nacht**
-- **Score 0–100** für „Sterne“ und „Milchstraße“, inkl. bester Zeit und begrenzenden Faktoren
+- **Score 0–100** für „Sterne“ und „Milchstraße“ mit dem **Nachtbogen**: die Nacht als Band von Sonnenuntergang bis -aufgang, Bedingungen je Stunde als Sterne, beste Zeit, Mond und Milchstraße
+- **Jetzt vor Ort:** Live-Messwerte der nächsten DWD-Station (Wolken, Temperatur, Taupunkt, Sicht) im Vergleich zur Vorhersage
+- Hinweis auf **leuchtende Nachtwolken** und **Zodiakallicht**, wenn sie infrage kommen
 - **Vorhersage-Sicherheit** durch Vergleich der Wettermodelle ICON, ECMWF, GFS und Météo-France
 - **Stunde-für-Stunde-Matrix** mit allen Parametern, **Höhendiagramm** von Mond und Milchstraße
 - **Kalender-Export** (.ics mit Erinnerung) und **Spot teilen**
 
 **Woche**
 - **7-Nächte-Übersicht** mit Mini-Verlauf, beste Nacht markiert, 30-Tage-Mondkalender
-- **Gespeicherte Spots vergleichen** – alle Lieblingsorte für 3 Nächte nebeneinander
 
-**Karte**
+**Spots** (Karte)
+- **Meine Spots:** gemerkte Orte auf der Karte und für 3 Nächte nebeneinander verglichen
+- **Motiv-Planer:** Motiv antippen (Burg, Baum, Gipfel) → an welchen Tagen und um wie viel Uhr Milchstraßenzentrum oder Mond genau darüber stehen, mit Geländehöhen und Objekthöhe
 - Ebenen: **Lichtverschmutzung**, **Wolken-Satellitenbild** (Meteosat-Infrarot, mit Zeitregler), **Regenradar** (animiert)
 - **Spot-Finder:** dunkelste und wolkenärmste Orte im Umkreis von 25/50/100 km für die gewählte Nacht
 - **Beliebte Spots** aus OpenStreetMap: Sternenparks, Sternwarten, Aussichtspunkte, Aussichtstürme, Gipfel – sortiert nach Dunkelheit
 - Ort antippen → Bortle-Klasse, als Standort übernehmen, merken oder teilen
 
 **Himmel**
+- **Horizont-Check:** Geländeprofil rundum (bis 35 km, inkl. Erdkrümmung) – zeigt, ob Berge die Milchstraße verdecken; die Bewertung rechnet damit
+- **Himmelsphänomene:** leuchtende Nachtwolken (Saison, Zeitfenster, Richtung) und Zodiakallicht (Steilheit der Ekliptik, Mond, Himmelshelligkeit)
 - **Himmelsansicht** mit Milchstraßenband, Planeten, Mond und Deep-Sky-Objekten – mit Zeitregler und **Kompassmodus** (dreht sich mit dem Handy)
 - **Planeten** und **Deep-Sky-Objekte** der Nacht mit bester Uhrzeit, Höhe, Richtung und passender Brennweite
 - **ISS-, Tiangong- und Hubble-Überflüge** sowie Warnung vor frisch gestarteten Starlink-Zügen
@@ -63,6 +68,8 @@ Alle Daten bleiben auf dem Gerät (localStorage/IndexedDB) – es gibt keinen ei
 | Wolken-Satellitenbild | EUMETSAT (Meteosat MTG, Infrarot 10,5 µm) |
 | Regenradar | RainViewer |
 | Beliebte Spots | OpenStreetMap (Nominatim-Suche) |
+| Live-Wetter (Deutschland) | DWD-Stationen über Bright Sky |
+| Geländehöhen (Horizont, Motiv) | Open-Meteo Elevation (Copernicus-DEM 90 m) |
 | Karte | OpenStreetMap + Leaflet |
 | Ortsnamen | BigDataCloud, Ausweich: OSM Nominatim |
 
@@ -91,6 +98,8 @@ Selbsttest der wichtigsten Rechnungen (Sonne/Mond, Planeten, Bewertung, Links, I
 ```bash
 node test.mjs
 ```
+
+Der Selbsttest läuft auch automatisch bei jedem Push (GitHub Actions, `.github/workflows/test.yml`).
 
 ## Wie der Score entsteht
 

@@ -90,12 +90,13 @@ export function altitudeFactor(alt) {
 }
 
 /** Bester sichtbarer Abschnitt der Milchstraße: { f (0…1), name, alt, az } */
-export function milkyWayBand(ms, lat, lng) {
+export function milkyWayBand(ms, lat, lng, hz = null) {
   const d = toDays(ms);
   let best = { f: 0, name: null, alt: -90, az: 0 };
   for (const p of BAND) {
     const pos = altAz(p.ra, p.dec, d, lat, lng);
-    const f = p.w * altitudeFactor(pos.alt);
+    // Mit Geländeprofil zählt die Höhe über den Bergen, nicht über dem mathematischen Horizont
+    const f = p.w * altitudeFactor(hz ? pos.alt - hz(pos.az) : pos.alt);
     if (f > best.f || (best.f === 0 && pos.alt > best.alt)) best = { f, name: p.name, alt: pos.alt, az: pos.az };
   }
   return best;
@@ -201,14 +202,15 @@ export function kpNeeded(lat, lng) {
  * Analysiert eine Nacht von 12:00 (lokal) bis 12:00 am Folgetag.
  * startMs: Zeitstempel des Mittags (UTC-ms), stepMin: Auflösung.
  */
-export function analyzeNight(startMs, lat, lng, stepMin = 5) {
+/** hz: optionale Funktion Azimut → Geländehöhe in Grad (Horizont-Check). */
+export function analyzeNight(startMs, lat, lng, stepMin = 5, hz = null) {
   const step = stepMin * 60000;
   const samples = [];
   for (let t = startMs; t <= startMs + 24 * 3600000; t += step) {
     const sun = sunPosition(t, lat, lng);
     const moon = moonPosition(t, lat, lng);
     const gc = galacticCenterPosition(t, lat, lng);
-    const band = sun.alt < -10 ? milkyWayBand(t, lat, lng) : { f: 0, name: null, alt: -90, az: 0 };
+    const band = sun.alt < -10 ? milkyWayBand(t, lat, lng, hz) : { f: 0, name: null, alt: -90, az: 0 };
     samples.push({ t, sun: sun.alt, moon: moon.alt, moonAz: moon.az, gc: gc.alt, gcAz: gc.az, band: band.f, bandName: band.name, bandAlt: band.alt, bandAz: band.az });
   }
 
@@ -253,7 +255,7 @@ export function analyzeNight(startMs, lat, lng, stepMin = 5) {
 
   // Milchstraßenzentrum: sichtbar wenn hoch genug und (fast) astronomisch dunkel
   const thr = gcThreshold(lat);
-  const gcDark = samples.filter((s) => s.sun < -15 && s.gc > thr);
+  const gcDark = samples.filter((s) => s.sun < -15 && s.gc > thr && (!hz || s.gc - hz(s.gcAz) > 1));
   let gcWindow = null;
   if (gcDark.length) {
     gcWindow = { start: gcDark[0].t, end: gcDark[gcDark.length - 1].t + step, minutes: gcDark.length * stepMin };
@@ -333,4 +335,64 @@ export function activeMeteorShowers(date) {
     }
   }
   return res.sort((a, b) => Math.abs(a.daysToPeak) - Math.abs(b.daysToPeak));
+}
+
+// ---------- Ekliptik & Himmelsphänomene ----------
+/** Ekliptikale Länge der Sonne (Radiant). */
+function sunLongitude(ms) {
+  const { ra, dec } = sunCoords(toDays(ms));
+  return Math.atan2(Math.sin(ra) * Math.cos(E) + Math.tan(dec) * Math.sin(E), Math.cos(ra));
+}
+/** Horizontkoordinaten eines Punkts auf der Ekliptik (Länge λ in Radiant). */
+function eclipticPoint(lambda, ms, lat, lng) {
+  const ra = Math.atan2(Math.sin(lambda) * Math.cos(E), Math.cos(lambda));
+  const dec = Math.asin(Math.sin(E) * Math.sin(lambda));
+  return altAz(ra, dec, toDays(ms), lat, lng);
+}
+
+/**
+ * Zodiakallicht: Lichtkegel aus Sonnenstaub entlang der Ekliptik. Sichtbar, wenn die Ekliptik nach dem Ende
+ * der astronomischen Dämmerung steil steht – gemessen an der Höhe des Ekliptikpunkts 50° neben der Sonne.
+ * Nordhalbkugel: Frühjahr abends im Westen, Herbst morgens im Osten.
+ */
+export function zodiacalLight(night, lat, lng) {
+  const res = {};
+  for (const [kind, t, sign] of [['abends', night.events.astroDusk, 1], ['morgens', night.events.astroDawn, -1]]) {
+    if (!t) continue;
+    const p = eclipticPoint(sunLongitude(t) + sign * 50 * RAD, t, lat, lng);
+    const m = moonPosition(t, lat, lng);
+    const quality = p.alt >= 25 ? 'gut' : p.alt >= 18 ? 'möglich' : 'ungünstig';
+    res[kind] = { t, alt: p.alt, dir: azimuthName(p.az), moonUp: m.alt > -2, quality };
+  }
+  const opts = Object.entries(res).filter(([, v]) => v.quality !== 'ungünstig' && !v.moonUp).sort((a, b) => b[1].alt - a[1].alt);
+  return { ...res, best: opts.length ? { kind: opts[0][0], ...opts[0][1] } : null };
+}
+
+/**
+ * Leuchtende Nachtwolken (NLC): Eiswolken in ~83 km Höhe, die nach Sonnenuntergang noch angestrahlt werden.
+ * Saison ca. 20.05.–10.08. (Südhalbkugel 20.11.–10.02.), Breiten 45–65°, Sonne 6–16° unter dem Horizont,
+ * tief über dem Horizont Richtung Sonne (bei uns Nordwest bis Nordost).
+ */
+export function noctilucentClouds(night, lat, lng) {
+  const abs = Math.abs(lat);
+  const d = new Date(night.midT);
+  const doy = Math.floor((Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86400000);
+  // Tage seit Saisonbeginn (Nord: 20. Mai ≈ Tag 140, Süd: 20. Nov ≈ Tag 324)
+  const since = ((doy - (lat >= 0 ? 140 : 324)) % 365 + 365) % 365;
+  const inSeason = since <= 82;
+  const peak = since >= 30 && since <= 55; // ca. 20.06.–15.07.
+  const latOk = abs >= 45 && abs <= 65;
+  const window = (dawn) => {
+    const s = night.samples.filter((x) => x.sun <= -6 && x.sun >= -16 && (dawn ? x.t > night.midT : x.t < night.midT));
+    if (!s.length) return null;
+    const mid = s[Math.floor(s.length / 2)];
+    return { start: s[0].t, end: s.at(-1).t + 5 * 60000, dir: azimuthName(sunPosition(mid.t, lat, lng).az) };
+  };
+  return {
+    possible: inSeason && latOk,
+    peak: inSeason && peak && latOk,
+    latOk,
+    dusk: window(false),
+    dawn: window(true),
+  };
 }

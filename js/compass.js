@@ -15,7 +15,7 @@ function proj(alt, az, rot) {
 
 
 /** Zeichnet die Himmelsansicht als SVG-String. */
-export function skySVG({ t, lat, lng, heading = null, pitch = null, showDso = true }) {
+export function skySVG({ t, lat, lng, heading = null, pitch = null, showDso = true, terrain = null }) {
   const rot = heading ?? 0;
   const objs = skyObjectsAt(t, lat, lng);
   const sun = objs.find((o) => o.kind === 'sun');
@@ -76,6 +76,13 @@ export function skySVG({ t, lat, lng, heading = null, pitch = null, showDso = tr
   if (sun.alt > 0) {
     const [x, y] = proj(sun.alt, sun.az, rot);
     svg += `<circle cx="${x}" cy="${y}" r="10" fill="#ffcc33"/>`;
+  }
+  // Gelände (Horizont-Check): Bereich zwischen mathematischem Horizont und Bergkante abdunkeln
+  if (terrain?.some((h) => h > 0.3)) {
+    const ring = terrain.map((h, k) => proj(Math.max(0, h), (k * 360) / terrain.length, rot));
+    const outer = Array.from({ length: 72 }, (_, k) => proj(0, k * 5, rot));
+    const d = (pts) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join('') + 'Z';
+    svg += `<path d="${d(outer)}${d(ring)}" fill-rule="evenodd" class="sky-terrain"><title>Gelände</title></path>`;
   }
   // Himmelsrichtungen
   for (const [az, l] of [[0, 'N'], [45, 'NO'], [90, 'O'], [135, 'SO'], [180, 'S'], [225, 'SW'], [270, 'W'], [315, 'NW']]) {

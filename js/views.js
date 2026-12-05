@@ -1,6 +1,6 @@
 // Zusätzliche Ansichten: Himmel (Himmelsansicht, Planeten, Deep-Sky, Satelliten, Polarlicht), Wettermodelle,
 // Rechner, Packliste, Fototagebuch, Sichern & Teilen, Spot-Vergleich, Kalender-Export.
-import { kpNeeded, activeMeteorShowers, moonPhaseInfo } from './astro.js';
+import { kpNeeded, activeMeteorShowers, moonPhaseInfo, azimuthName, zodiacalLight, noctilucentClouds } from './astro.js';
 import { planetsTonight, dsoTonight } from './planets.js';
 import { skySVG, startCompass, stopCompass } from './compass.js';
 import { satellitePasses } from './satellites.js';
@@ -176,7 +176,7 @@ function drawSky() {
   if (!n || !loc) return;
   if (skyT == null) syncSkySlider();
   $('#skyTimeLabel').textContent = C.fmtT(skyT);
-  $('#skyChart').innerHTML = skySVG({ t: skyT, lat: loc.lat, lng: loc.lng, heading: compassOn ? compassState.heading : null, pitch: compassOn ? compassState.pitch : null, showDso: $('#skyDso').checked });
+  $('#skyChart').innerHTML = skySVG({ t: skyT, lat: loc.lat, lng: loc.lng, heading: compassOn ? compassState.heading : null, pitch: compassOn ? compassState.pitch : null, showDso: $('#skyDso').checked, terrain: C.horizon()?.alts || null });
 }
 
 let skyKey = null, satCache = new Map(), auroraCache = null;
@@ -189,10 +189,70 @@ export function renderSky() {
   if (key !== skyKey) { skyT = null; skyKey = key; }
   syncSkySlider();
   drawSky();
+  renderHorizon(n, loc);
+  renderPhenomena(n, loc);
   renderPlanets(n, loc);
   renderDso(n, loc);
   renderSatellites(n, loc, key);
   renderAurora(n, loc);
+}
+
+// ---------- Horizont-Check ----------
+function renderHorizon(n, loc) {
+  const card = $('#horizonCard');
+  const h = C.horizon();
+  if (!h) {
+    card.innerHTML = '<h2 class="h2">Horizont-Check</h2><p class="small muted">Das Geländeprofil wird geladen (oder ist gerade nicht verfügbar). Es zeigt, ob Berge die Milchstraße verdecken.</p>';
+    return;
+  }
+  const alts = h.alts;
+  const maxH = Math.max(...alts);
+  const top = Math.max(10, Math.ceil((maxH + 3) / 5) * 5);
+  const W = 600, H = 150, B = 18;
+  const x = (az) => (az / 360) * W;
+  const y = (a) => (H - B) - (Math.max(-1, a) / top) * (H - B - 6);
+  const step = 360 / alts.length;
+  const sil = `M0,${H - B} ` + [...alts, alts[0]].map((a, k) => `L${x(k * step).toFixed(1)},${y(a).toFixed(1)}`).join(' ') + ` L${W},${H - B} Z`;
+  // Bahnen in der Dunkelheit
+  const dark = n.night.samples.filter((s) => s.sun < -12);
+  const dots = (key, azKey, cls) => dark.filter((s, i) => i % 2 === 0 && s[key] > -1 && s[key] < top)
+    .map((s) => `<circle cx="${x(s[azKey]).toFixed(1)}" cy="${y(s[key]).toFixed(1)}" r="2" class="${cls}"/>`).join('');
+  let ticks = '';
+  for (const [az, l] of [[0, 'N'], [90, 'O'], [180, 'S'], [270, 'W'], [360, 'N']]) ticks += `<text x="${Math.min(W - 6, Math.max(6, x(az)))}" y="${H - 4}" class="arc-tick">${l}</text>`;
+  for (let a = 5; a < top; a += 5) ticks += `<line x1="0" x2="${W}" y1="${y(a)}" y2="${y(a)}" class="hz-grid"/><text x="4" y="${y(a) - 2}" class="hz-lab">${a}°</text>`;
+  const kMax = alts.indexOf(maxH);
+  const blocked = dark.filter((s) => s.gc > 0 && s.gc < h.fn(s.gcAz));
+  const g = n.night.gcWindow;
+  let txt = `Höchste Erhebung: <b>${de(maxH + 0)}°</b> im ${azimuthName(kMax * step)}. `;
+  txt += maxH < 2 ? 'Freie Sicht rundum – das Gelände stört nicht.' : maxH < 5 ? 'Nur flache Hügel am Horizont.' : 'Berge verdecken tiefe Himmelsbereiche in dieser Richtung.';
+  if (g) txt += `<br>Milchstraßenzentrum über dem Gelände: <b>${C.fmtT(g.start)}–${C.fmtT(g.end)}</b>.`;
+  else if (blocked.length) txt += '<br>Das Milchstraßenzentrum bleibt in dieser Nacht hinter dem Gelände.';
+  card.innerHTML = `<h2 class="h2">Horizont-Check</h2>
+    <svg viewBox="0 0 ${W} ${H}" class="hz" role="img" aria-label="Geländeprofil rund um den Standort">${ticks}<path d="${sil}" class="hz-land"/>${dots('gc', 'gcAz', 'hz-mw')}${dots('moon', 'moonAz', 'hz-moon')}</svg>
+    <div class="arc-legend"><span><i class="lg-land"></i>Gelände</span><span><i class="lg-mw"></i>Milchstraßenzentrum</span><span><i class="lg-moon"></i>Mond</span></div>
+    <p class="small">${txt}</p>
+    <p class="small muted">Aus Höhendaten (90 m Raster, bis 35 km) inkl. Erdkrümmung. Bäume und Gebäude sind nicht enthalten. Die Bewertung der Milchstraße rechnet schon mit diesem Horizont.</p>`;
+}
+
+// ---------- Leuchtende Nachtwolken & Zodiakallicht ----------
+function renderPhenomena(n, loc) {
+  const nlc = noctilucentClouds(n.night, loc.lat, loc.lng);
+  const zl = zodiacalLight(n.night, loc.lat, loc.lng);
+  const bortle = C.bortle();
+  let nlcTxt;
+  if (!nlc.latOk) nlcTxt = 'An diesem Ort praktisch nie zu sehen (am besten zwischen 45° und 65° Breite).';
+  else if (!nlc.possible) nlcTxt = `Nicht in der Saison. ${loc.lat >= 0 ? 'Leuchtende Nachtwolken gibt es von Ende Mai bis Anfang August, am häufigsten Ende Juni bis Mitte Juli.' : 'Saison auf der Südhalbkugel: Ende November bis Anfang Februar.'}`;
+  else {
+    const w = [nlc.dusk && `abends ${C.fmtT(nlc.dusk.start)}–${C.fmtT(nlc.dusk.end)} im ${nlc.dusk.dir}`, nlc.dawn && `morgens ${C.fmtT(nlc.dawn.start)}–${C.fmtT(nlc.dawn.end)} im ${nlc.dawn.dir}`].filter(Boolean).join(', ');
+    nlcTxt = `<b class="badge ${nlc.peak ? 'good' : 'warn'}">${nlc.peak ? 'Hauptsaison' : 'Saison'}</b> Ausschau halten ${w || '–'}, tief über dem Horizont. Bläulich-silberne Schleier, die nach Sonnenuntergang leuchten – ideal mit 50–135 mm und 1–4 s Belichtung.`;
+  }
+  const zrow = (k, v) => v ? `<li>${k}: Ekliptik ${Math.round(v.alt)}° hoch im ${v.dir} ab ${C.fmtT(v.t)} · <b>${v.quality}</b>${v.moonUp ? ' · <span class="warntxt">Mond stört</span>' : ''}</li>` : '';
+  const zlTxt = `${zl.best && bortle <= 4 ? `<b class="badge good">Chance ${zl.best.kind}</b> ` : zl.best ? '<b class="badge warn">Möglich, aber Himmel zu hell</b> ' : ''}
+    <ul class="list small">${zrow('Abends', zl.abends)}${zrow('Morgens', zl.morgens)}</ul>
+    <span class="muted small">Schwacher Lichtkegel entlang der Tierkreis-Sternbilder. Braucht einen dunklen Himmel (Bortle ≤ 4, hier ${bortle}), keinen Mond und freie Sicht zum Horizont. Am besten im Frühjahr abends im Westen und im Herbst morgens im Osten.</span>`;
+  $('#phenoCard').innerHTML = `<h2 class="h2">Himmelsphänomene</h2>
+    <h3 class="h3">Leuchtende Nachtwolken</h3><p class="small">${nlcTxt}</p>
+    <h3 class="h3">Zodiakallicht</h3><div class="small">${zlTxt}</div>`;
 }
 
 function renderPlanets(n, loc) {

@@ -22,7 +22,7 @@
   <header class="topbar">
     <button class="loc" id="locBtn" aria-label="Standort ändern">
       <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/></svg>
-      <span id="locName">Standort…</span>
+      <span class="locwrap"><span id="locName">Standort…</span><span id="nightName" class="nightname"></span></span>
     </button>
     <div class="topactions">
       <button class="iconbtn" id="redBtn" aria-label="Rotlicht-Modus" title="Rotlicht-Modus (schont Dunkeladaption)">
@@ -52,12 +52,6 @@
       <h1 class="h1">Die nächsten 7 Nächte</h1>
       <p class="muted small">Tippe auf eine Nacht, um alle Details zu sehen.</p>
       <div id="week"></div>
-      <div class="card" id="compareCard">
-        <h2 class="h2">Gespeicherte Spots vergleichen</h2>
-        <p class="small muted">Alle gemerkten Orte für die nächsten 3 Nächte nebeneinander – mit eigener Lichtverschmutzung je Ort.</p>
-        <button class="btn wide" id="compareBtn">Vergleichen</button>
-        <div id="compareResult"></div>
-      </div>
       <div id="mwSeason"></div>
     </section>
 
@@ -69,6 +63,7 @@
           <input id="mapSearchInput" type="search" placeholder="Ort suchen …" aria-label="Ort auf der Karte suchen">
         </form>
         <button class="iconbtn" id="mapSpotsBtn" aria-label="Spots finden" title="Spots finden">★</button>
+        <button class="iconbtn" id="mapMotifBtn" aria-label="Motiv planen" title="Motiv planen">🎯</button>
         <button class="iconbtn" id="mapLayersBtn" aria-label="Kartenebenen" title="Kartenebenen">◧</button>
         <button class="iconbtn" id="mapLocate" aria-label="Zum aktuellen Standort" title="Zum aktuellen Standort">◎</button>
       </div>
@@ -98,14 +93,32 @@
 
       <div class="mappanel" id="spotsPanel" hidden>
         <div class="panel-h"><b>Spots finden</b><button class="iconbtn sm" data-close aria-label="Schließen">✕</button></div>
-        <div class="seg" id="spotsMode"><button class="on" data-sm="best">Beste heute Nacht</button><button data-sm="popular">Beliebte Spots</button></div>
+        <div class="seg seg3" id="spotsMode"><button class="on" data-sm="best">Beste heute</button><button data-sm="popular">Beliebt</button><button data-sm="mine">Meine</button></div>
         <p class="small muted" id="spotsHelp">Sucht im Umkreis die dunkelsten Orte und bewertet sie mit der Wettervorhersage für die gewählte Nacht.</p>
-        <div class="row small">Umkreis
+        <div class="row small" id="spotsSearchRow">Umkreis
           <select id="spotsRadius" aria-label="Umkreis"><option value="25">25 km</option><option value="50">50 km</option><option value="100">100 km</option></select>
           <button class="btn primary sm" id="spotsGo">Suchen</button>
         </div>
         <div id="spotsStatus" class="small muted"></div>
         <ol id="spotsList" class="results spotlist"></ol>
+        <div id="mineBox" hidden>
+          <ul id="mineList" class="results"></ul>
+          <button class="btn wide" id="compareBtn">Für 3 Nächte vergleichen</button>
+          <div id="compareResult"></div>
+        </div>
+      </div>
+
+      <div class="mappanel" id="motifPanel" hidden>
+        <div class="panel-h"><b>Motiv planen</b><button class="iconbtn sm" data-close aria-label="Schließen">✕</button></div>
+        <p class="small muted">Wann steht die Milchstraße oder der Mond genau über deinem Motiv? Standpunkt ist der blaue Punkt (dein gewählter Ort). Tippe auf die Karte und wähle im Info-Fenster <b>„Als Motiv“</b>.</p>
+        <div id="motifInfo" class="small"></div>
+        <div class="form two">
+          <label>Höhe des Motivs (m) <input id="motifHeight" type="number" inputmode="decimal" min="0" max="900" step="1" value="0"></label>
+          <label>Was soll darüber stehen? <select id="motifTarget"><option value="mw">Milchstraßenzentrum</option><option value="moon">Mond</option></select></label>
+        </div>
+        <button class="btn primary wide" id="motifGo" disabled>Termine im nächsten Jahr suchen</button>
+        <div id="motifStatus" class="small muted"></div>
+        <ol id="motifList" class="results"></ol>
       </div>
 
       <div class="maphint small" id="mapHint">Tippe auf die Karte, um einen Ort auszuwählen.</div>
@@ -119,6 +132,7 @@
           <button class="btn primary" id="sheetUse">Als Standort verwenden</button>
           <button class="btn" id="sheetFav" aria-label="Merken" title="Merken">☆</button>
           <button class="btn" id="sheetShare" aria-label="Teilen" title="Teilen">⤴︎</button>
+          <button class="btn" id="sheetMotif" aria-label="Als Motiv wählen" title="Als Motiv wählen">Als Motiv</button>
         </div>
       </div>
     </section>
@@ -196,6 +210,8 @@
         </div>
         <p class="small muted" id="skyHint">Draufsicht: Norden oben, Osten rechts, Mitte = Zenit. Mit „Kompass“ dreht sich die Ansicht mit deinem Handy – halte es hoch, und oben ist deine Blickrichtung.</p>
       </div>
+      <div class="card" id="horizonCard"></div>
+      <div class="card" id="phenoCard"></div>
       <div class="card" id="planetCard"></div>
       <div class="card" id="dsoCard"></div>
       <div class="card" id="satCard"></div>
@@ -345,7 +361,7 @@
   <nav class="tabbar" aria-label="Navigation">
     <button class="tab active" data-view="tonight"><span aria-hidden="true">✦</span>Nacht</button>
     <button class="tab" data-view="week"><span aria-hidden="true">▦</span>Woche</button>
-    <button class="tab" data-view="map"><span aria-hidden="true">⌖</span>Karte</button>
+    <button class="tab" data-view="map"><span aria-hidden="true">⌖</span>Spots</button>
     <button class="tab" data-view="sky"><span aria-hidden="true">☾</span>Himmel</button>
     <button class="tab" data-view="more"><span aria-hidden="true">☰</span>Mehr</button>
   </nav>

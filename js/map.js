@@ -5,24 +5,37 @@ import { reverseGeocode, searchPlaces } from './weather.js';
 import { BORTLE, rating } from './score.js';
 import { findBestSpots, popularSpots, SPOT_TYPES } from './spots.js';
 import { store, esc } from './tools.js';
+import { elevationAt } from './horizon.js';
+import { motifGeometry, planMotif } from './planner.js';
 
 let map = null, lpLayer = null, locMarker = null, pickMarker = null, opts = null;
 let satOverlay = null, satTimer = null, satSeq = 0, radarLayers = [], radarFrames = [], radarIdx = 0, radarPlay = null, radarSeq = 0;
 let spotLayer = null;
-let picked = null;
+let picked = null, motif = null, motifLayer = null;
+const PANELS = ['layersPanel', 'spotsPanel', 'motifPanel'];
 const $ = (s) => document.querySelector(s);
 // Uhrzeit in der Zeitzone des Standorts (kommt aus app.js)
 const hhmm = (ms) => opts.fmtT(ms);
+const de1 = (x) => (Math.round(x * 10) / 10 + 0).toLocaleString('de-DE'); // +0 macht aus -0 eine 0
 
 export function setupMap(o) {
   opts = o;
   // Panels
   const toggle = (id) => {
-    for (const p of ['layersPanel', 'spotsPanel']) $('#' + p).hidden = p === id ? !$('#' + p).hidden : true;
+    for (const p of PANELS) $('#' + p).hidden = p === id ? !$('#' + p).hidden : true;
     $('#mapSearchResults').hidden = true;
   };
   $('#mapLayersBtn').onclick = () => toggle('layersPanel');
   $('#mapSpotsBtn').onclick = () => toggle('spotsPanel');
+  $('#mapMotifBtn').onclick = () => { toggle('motifPanel'); showMotifInfo(); };
+  $('#motifGo').onclick = runMotif;
+  $('#sheetMotif').onclick = () => {
+    if (!picked) return;
+    motif = { lat: picked.lat, lng: picked.lng, name: picked.name || 'Motiv' };
+    closeSheet();
+    for (const p of PANELS) $('#' + p).hidden = p !== 'motifPanel';
+    showMotifInfo();
+  };
   document.querySelectorAll('.mappanel [data-close]').forEach((b) => (b.onclick = () => (b.closest('.mappanel').hidden = true)));
 
   // Lichtverschmutzung
@@ -46,9 +59,14 @@ export function setupMap(o) {
   document.querySelectorAll('#spotsMode [data-sm]').forEach((b) => (b.onclick = () => {
     spotsMode = b.dataset.sm;
     document.querySelectorAll('#spotsMode [data-sm]').forEach((x) => x.classList.toggle('on', x === b));
-    $('#spotsHelp').textContent = spotsMode === 'best'
-      ? 'Sucht im Umkreis die dunkelsten Orte und bewertet sie mit der Wettervorhersage für die gewählte Nacht.'
-      : 'Sternenparks, Sternwarten, Aussichtspunkte, Aussichtstürme und Gipfel aus OpenStreetMap – sortiert nach Dunkelheit und Entfernung. Die Suche dauert etwa 15 Sekunden.';
+    $('#spotsHelp').textContent = {
+      best: 'Sucht im Umkreis die dunkelsten Orte und bewertet sie mit der Wettervorhersage für die gewählte Nacht.',
+      popular: 'Sternenparks, Sternwarten, Aussichtspunkte, Aussichtstürme und Gipfel aus OpenStreetMap – sortiert nach Dunkelheit und Entfernung. Die Suche dauert etwa 15 Sekunden.',
+      mine: 'Deine gemerkten Orte. Antippen zeigt sie auf der Karte, „Vergleichen“ bewertet alle für die nächsten 3 Nächte.',
+    }[spotsMode];
+    const mine = spotsMode === 'mine';
+    $('#spotsSearchRow').hidden = mine; $('#spotsList').hidden = mine; $('#spotsStatus').hidden = mine; $('#mineBox').hidden = !mine;
+    if (mine) showMine();
   }));
   $('#spotsRadius').value = String(store.get('spotsRadius', 50));
   $('#spotsRadius').onchange = (e) => store.set('spotsRadius', parseInt(e.target.value, 10));
@@ -137,7 +155,7 @@ function ensureMap() {
   map.on('click', (e) => {
     // Offene Listen/Panels zuerst schließen statt gleich einen Ort zu wählen
     if (!$('#mapSearchResults').hidden) { $('#mapSearchResults').hidden = true; return; }
-    if (!$('#layersPanel').hidden || !$('#spotsPanel').hidden) { $('#layersPanel').hidden = true; $('#spotsPanel').hidden = true; return; }
+    if (PANELS.some((p) => !$('#' + p).hidden)) { PANELS.forEach((p) => ($('#' + p).hidden = true)); return; }
     pick(e.latlng.lat, e.latlng.lng);
   });
   map.on('moveend', () => { if ($('#mapSatToggle').checked) scheduleSat(700); });
@@ -333,6 +351,75 @@ function addSpot(s, i, { badge, cls, icon, line, extra }) {
   return m;
 }
 
+// ---------- Meine Spots ----------
+function showMine() {
+  const favs = opts.getFavs();
+  const ul = $('#mineList');
+  ul.innerHTML = favs.length ? '' : '<li class="muted small">Noch keine gemerkten Orte. Tippe auf die Karte und dann auf ☆.</li>';
+  if (!map) return;
+  spotLayer.clearLayers();
+  favs.forEach((f) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<button class="result"><b>${esc(f.name)}</b><span class="muted small">${opts.bortleText(f)} · ${f.lat.toFixed(3)}°, ${f.lng.toFixed(3)}°</span></button>`;
+    li.querySelector('button').onclick = () => { $('#spotsPanel').hidden = true; map.setView([f.lat, f.lng], 11); pick(f.lat, f.lng, f.name); };
+    ul.append(li);
+    window.L.marker([f.lat, f.lng], { icon: window.L.divIcon({ className: '', html: '<span class="spot-pin icon">★</span>', iconSize: [30, 30], iconAnchor: [15, 15] }) })
+      .on('click', () => pick(f.lat, f.lng, f.name)).addTo(spotLayer);
+  });
+}
+
+// ---------- Motiv-Planer ----------
+function showMotifInfo() {
+  const stand = opts.getLoc();
+  $('#motifGo').disabled = !(stand && motif);
+  if (!motif) { $('#motifInfo').innerHTML = '<span class="muted">Noch kein Motiv gewählt.</span>'; return; }
+  const geo = motifGeometry(stand, motif, 0, 0, 0);
+  $('#motifInfo').innerHTML = `<b>${esc(motif.name)}</b> · ${geo.dist < 1 ? `${Math.round(geo.dist * 1000)} m` : `${de1(geo.dist)} km`} entfernt, Richtung ${Math.round(geo.az)}°`;
+  drawMotif(stand, geo);
+}
+
+function drawMotif(stand, geo) {
+  if (!map) return;
+  const L = window.L;
+  motifLayer?.remove();
+  // Sichtlinie über das Motiv hinaus verlängern
+  const far = Math.max(geo.dist * 2, 5);
+  const a = (geo.az * Math.PI) / 180;
+  const end = [stand.lat + (far / 111.32) * Math.cos(a), stand.lng + (far / (111.32 * Math.cos((stand.lat * Math.PI) / 180))) * Math.sin(a)];
+  motifLayer = L.layerGroup([
+    L.polyline([[stand.lat, stand.lng], end], { color: '#ffd27a', weight: 2, dashArray: '6 6' }),
+    L.marker([motif.lat, motif.lng], { icon: L.divIcon({ className: '', html: '<span class="spot-pin motif">🎯</span>', iconSize: [30, 30], iconAnchor: [15, 15] }) }),
+  ]).addTo(map);
+}
+
+async function runMotif() {
+  const stand = opts.getLoc();
+  if (!stand || !motif) return;
+  const ul = $('#motifList');
+  ul.innerHTML = '';
+  $('#motifGo').disabled = true;
+  $('#motifStatus').textContent = 'Geländehöhen werden geladen …';
+  let e0 = 0, e1 = 0, terrain = true;
+  try { [e0, e1] = await elevationAt([stand, motif]); } catch { terrain = false; }
+  const height = Math.max(0, parseFloat($('#motifHeight').value) || 0);
+  const geo = motifGeometry(stand, motif, e0 ?? 0, e1 ?? 0, height);
+  const target = $('#motifTarget').value;
+  $('#motifStatus').textContent = 'Die nächsten 365 Nächte werden durchgerechnet …';
+  await new Promise((r) => setTimeout(r, 30)); // Statustext erst anzeigen, dann rechnen
+  const res = planMotif({ stand, geo, target, startMs: opts.getNightStart() });
+  $('#motifGo').disabled = false;
+  const what = target === 'mw' ? 'das Milchstraßenzentrum' : 'der Mond';
+  $('#motifStatus').innerHTML = `Motivspitze ${de1(geo.top)}° über dem Horizont${terrain ? '' : ' (ohne Geländehöhen – Server nicht erreichbar)'}. ` +
+    (res.length ? `${res.length} Nächte, in denen ${what} darüber steht:` : `Im nächsten Jahr steht ${what} nie in Richtung ${Math.round(geo.az)}° knapp über dem Motiv. ${target === 'mw' ? 'Das Zentrum steht immer im Süden – Motiv eher südlich vom Standpunkt wählen.' : 'Der Mond steht tief nur im Osten oder Westen – Motiv dort wählen.'}`);
+  for (const p of res.slice(0, 20)) {
+    const li = document.createElement('li');
+    li.className = 'motif-row';
+    li.innerHTML = `<b>${opts.fmtD(p.t, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })}, ${opts.fmtT(p.t)}</b>
+      <span class="muted small">${de1(p.above)}° über dem Motiv · Abweichung ${de1(Math.abs(p.daz))}° · ${target === 'mw' ? (p.moonUp ? `Mond ${p.moonPct} % am Himmel` : 'ohne Mond') : `Mond ${p.moonPct} %`}</span>`;
+    ul.append(li);
+  }
+}
+
 export function refreshMapLocation() {
   if (!map) return;
   const l = opts.getLoc();
@@ -346,6 +433,7 @@ export function refreshMapLocation() {
   } else {
     locMarker.setLatLng([l.lat, l.lng]);
   }
+  if (motif) showMotifInfo(); // Sichtlinie geht vom (neuen) Standpunkt aus
 }
 
 export function invalidateMap() {
