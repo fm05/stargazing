@@ -34,13 +34,20 @@ const $ = (s) => document.querySelector(s);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const round = (x, d = 0) => (x == null || isNaN(x) ? '–' : (Math.round(x * 10 ** d) / 10 ** d).toLocaleString('de-DE'));
 const locKey = (l) => `${l.lat.toFixed(2)},${l.lng.toFixed(2)}`;
-// Bortle pro Ort: Zahl (manuell, alte Version) oder { v, auto, zone }
+// Himmelshelligkeit pro Ort: { v, auto, zone, sqm }. v ist die interne Stufe 1–9 für die Bewertung.
+// auto = aus dem Lichtverschmutzungs-Atlas (angezeigt als Zone, NICHT als Bortle – Wunsch des Autors);
+// manuell = deine eigene Bortle-Einschätzung. Eine reine Zahl stammt aus alten Versionen (= manuell).
 const bortleEntry = (l = state.loc) => {
   const e = l && state.bortleByLoc[locKey(l)];
   if (e == null) return null;
   return typeof e === 'number' ? { v: e, auto: false } : e;
 };
 const bortle = (l) => bortleEntry(l)?.v || 4;
+/** Anzeige der Himmelshelligkeit: Atlas-Zone oder eigene Bortle-Einschätzung. */
+const skyText = (l) => {
+  const e = bortleEntry(l);
+  return !e ? 'Himmelshelligkeit unbekannt' : e.auto ? `Zone ${e.zone}` : `Bortle ${e.v}`;
+};
 
 // Zeitformat in der Zeitzone des Standorts. Mit dem Zonennamen (z. B. "Europe/Berlin") stimmt es auch
 // über eine Sommer-/Winterzeit-Umstellung hinweg; der feste Versatz ist nur der Rückfall.
@@ -90,7 +97,7 @@ function init() {
     onShare: (spot) => shareSpot(spot),
     fmtT, fmtD,
     getFavs: () => state.favs,
-    bortleText: (f) => (bortleEntry(f) ? `Bortle ${bortleEntry(f).v}` : 'Bortle unbekannt'),
+    bortleText: (f) => skyText(f),
     getNightStart: () => state.nights[0]?.start ?? Date.now(),
     getNightCtx: () => {
       const n = state.nights[state.nightIdx];
@@ -101,12 +108,12 @@ function init() {
   setupSettings();
   setupCamera();
   initViews({
-    state, fmtT, fmtD, locKey, bortle, bortleEntry, toast,
+    state, fmtT, fmtD, locKey, bortle, bortleEntry, skyText, toast,
     night: () => state.nights[state.nightIdx] || null,
     horizon: () => (state.horizon && state.loc && state.horizon.key === locKey(state.loc) ? state.horizon : null),
     setLocation, saveFav, showView,
     currentView: () => currentView,
-    setAutoBortle: (loc, z) => { state.bortleByLoc[locKey(loc)] = { v: z.bortle, auto: true, zone: z.zone, sqm: z.sqm }; store.set('bortleByLoc', state.bortleByLoc); },
+    setAutoBortle: (loc, z) => { state.bortleByLoc[locKey(loc)] = { v: z.level, auto: true, zone: z.zone, sqm: z.sqm }; store.set('bortleByLoc', state.bortleByLoc); },
     reloadFromStorage: () => { state.favs = store.get('favs', []); state.bortleByLoc = store.get('bortleByLoc', {}); updateLocUI(); },
   });
   applyRed();
@@ -392,13 +399,13 @@ async function loadHorizonFor(loc) {
   }
 }
 
-/** Bortle-Klasse automatisch aus der Lichtverschmutzungskarte ermitteln (wenn nicht manuell gesetzt). */
+/** Himmelshelligkeit automatisch aus dem Lichtverschmutzungs-Atlas lesen (wenn nicht manuell gesetzt). */
 async function autoBortle(loc) {
   const e = bortleEntry(loc);
   if (e && !e.auto) return; // manuelle Einstellung hat Vorrang
   try {
     const z = await lightPollutionAt(loc.lat, loc.lng);
-    state.bortleByLoc[locKey(loc)] = { v: z.bortle, auto: true, zone: z.zone, sqm: z.sqm };
+    state.bortleByLoc[locKey(loc)] = { v: z.level, auto: true, zone: z.zone, sqm: z.sqm };
     store.set('bortleByLoc', state.bortleByLoc);
     if (state.loc && locKey(state.loc) === locKey(loc)) {
       updateLocUI();
@@ -415,13 +422,11 @@ function updateLocUI() {
   updateNightName();
   $('#locInfo').textContent = l ? `${l.name} · ${l.lat.toFixed(4)}°, ${l.lng.toFixed(4)}°` : 'Noch kein Standort gewählt.';
   if (l) $('#lpLink').href = `https://www.lightpollutionmap.info/#zoom=10.00&lat=${l.lat.toFixed(4)}&lon=${l.lng.toFixed(4)}&state=eyJiYXNlbWFwIjoiTGF5ZXJCaW5nUm9hZCIsIm92ZXJsYXkiOiJ3YV8yMDE1Iiwib3ZlcmxheWNvbG9yIjpmYWxzZSwib3ZlcmxheW9wYWNpdHkiOjYwLCJmZWF0dXJlc29wYWNpdHkiOjg1fQ==`;
-  $('#bortle').value = String(bortle());
   const be = bortleEntry();
+  $('#bortle').value = be && !be.auto ? String(be.v) : 'auto';
   $('#bortleSrc').innerHTML = !l ? '' : be?.auto
-    ? `✓ Automatisch aus der Lichtverschmutzungskarte: Zone <b>${esc(be.zone)}</b>, Himmelshelligkeit ca. ${esc(be.sqm || '')} mag/″² → Bortle ${be.v}.`
-    : be ? `Manuell eingestellt. <button class="link" id="bortleAuto">Automatisch ermitteln</button>` : 'Wird ermittelt …';
-  const ba = document.getElementById('bortleAuto');
-  if (ba) ba.onclick = () => { delete state.bortleByLoc[locKey(state.loc)]; store.set('bortleByLoc', state.bortleByLoc); updateLocUI(); autoBortle(state.loc); };
+    ? `✓ Aus dem Lichtverschmutzungs-Atlas: <b>Zone ${esc(be.zone)}</b>, künstliche Himmelshelligkeit im Zenit ca. ${esc(be.sqm || '')} mag/″² (Modellrechnung).`
+    : be ? 'Eigene Bortle-Einschätzung.' : 'Wird aus dem Atlas gelesen …';
   renderFavs();
 }
 
@@ -601,7 +606,7 @@ function renderTonight() {
   }
   const bInfo = BORTLE[bortle()];
   if ((mode === 'mw' ? bInfo.mw : bInfo.star) < 0.85) limits.push({ k: 'lp', v: mode === 'mw' ? bInfo.mw : bInfo.star });
-  factorNames.lp = `Lichtverschmutzung (Bortle ${bortle()})`;
+  factorNames.lp = `Lichtverschmutzung (${skyText()})`;
 
   const root = $('#tonight');
   root.innerHTML = '';
@@ -706,8 +711,8 @@ function renderTonight() {
   tiles.push(tile('Temperatur', s.tempMin != null ? `${round(s.tempMin)} °C` : '–', s.tempMin == null ? 'none' : s.tempMin < -10 ? 'warn' : 'good',
     `Nachts ${round(s.tempMin)} bis ${round(s.tempMax)} °C<br>${s.tempMin != null && s.tempMin < 3 ? 'Ersatzakkus warm halten – Kälte leert sie schnell.' : 'Kälte ist kein Problem'}`));
   const be = bortleEntry();
-  tiles.push(tile('Lichtverschmutzung', `Bortle ${bortle()}`, bortle() <= 3 ? 'good' : bortle() <= 5 ? 'warn' : bortle() <= 7 ? 'serious' : 'crit',
-    `${BORTLE[bortle()].label}<br>${be?.auto ? `Automatisch aus Karte (Zone ${esc(be.zone)})` : be ? 'Manuell eingestellt' : 'Standardwert – noch nicht ermittelt'}<br><a href="#" data-goto="map">Karte ›</a> · <a href="#" data-goto="settings">Ändern ›</a>`));
+  tiles.push(tile('Lichtverschmutzung', esc(skyText()), bortle() <= 3 ? 'good' : bortle() <= 5 ? 'warn' : bortle() <= 7 ? 'serious' : 'crit',
+    `${be?.auto ? `Himmelshelligkeit ca. ${esc(be.sqm || '–')} mag/″² (Atlas, Modellrechnung)` : be ? `${BORTLE[bortle()].label} (eigene Einschätzung)` : 'Noch nicht ermittelt'}<br><a href="#" data-goto="map">Karte ›</a> · <a href="#" data-goto="settings">Ändern ›</a>`));
 
   // Polarlicht
   const kpNeed = kpNeeded(state.loc.lat, state.loc.lng);
@@ -1044,7 +1049,7 @@ function renderCamera() {
     <div class="tiles">
       <div class="tile"><div class="tile-h">NPF-Regel</div><div class="tile-v">${round(tNPF, 1)} s</div><div class="tile-d">Punktförmige Sterne, auch bei hoher Auflösung. Pixelgröße ≈ ${round(pitch, 1)} µm</div></div>
       <div class="tile"><div class="tile-h">500er-Regel</div><div class="tile-v">${round(t500, 1)} s</div><div class="tile-d">Klassische Faustregel (${round(eqF)} mm KB-äquivalent). Leichte Strichspuren möglich.</div></div>
-      <div class="tile"><div class="tile-h">ISO</div><div class="tile-v">${iso}</div><div class="tile-d">Startwert für Bortle ${b}${moonBright > 0.5 ? ' und hellen Mond' : ''}. Histogramm ca. ⅓ von links.</div></div>
+      <div class="tile"><div class="tile-h">ISO</div><div class="tile-v">${iso}</div><div class="tile-d">Startwert für diesen Himmel (${esc(skyText())})${moonBright > 0.5 ? ' und hellen Mond' : ''}. Histogramm ca. ⅓ von links.</div></div>
       <div class="tile"><div class="tile-h">Bildwinkel</div><div class="tile-v">${round(fov)}°</div><div class="tile-d">horizontal. Für die ganze Milchstraße: ≤ 14 mm KB oder Panorama.</div></div>
     </div>
     <div class="card">
@@ -1066,9 +1071,17 @@ function renderCamera() {
 // ---------- Einstellungen ----------
 function setupSettings() {
   const sel = $('#bortle');
-  for (let i = 1; i <= 9; i++) sel.append(new Option(`${i} – ${BORTLE[i].label}`, String(i)));
+  sel.append(new Option('Automatisch aus dem Atlas', 'auto'));
+  for (let i = 1; i <= 9; i++) sel.append(new Option(`Bortle ${i} – ${BORTLE[i].label}`, String(i)));
   sel.addEventListener('change', () => {
     if (!state.loc) return;
+    if (sel.value === 'auto') {
+      delete state.bortleByLoc[locKey(state.loc)];
+      store.set('bortleByLoc', state.bortleByLoc);
+      updateLocUI();
+      autoBortle(state.loc);
+      return;
+    }
     state.bortleByLoc[locKey(state.loc)] = { v: parseInt(sel.value, 10), auto: false };
     store.set('bortleByLoc', state.bortleByLoc);
     updateLocUI();
@@ -1122,7 +1135,7 @@ function renderFavs() {
   const ul = $('#favList');
   ul.innerHTML = state.favs.length ? '' : '<li class="muted small">Noch keine Orte gespeichert.</li>';
   state.favs.forEach((f, i) => {
-    const li = el('li', 'fav', `<button class="result"><b>${esc(f.name)}</b><span class="muted small">Bortle ${bortleEntry(f)?.v ?? '–'} · ${f.lat.toFixed(2)}°, ${f.lng.toFixed(2)}°</span></button><button class="iconbtn del" aria-label="Löschen">✕</button>`);
+    const li = el('li', 'fav', `<button class="result"><b>${esc(f.name)}</b><span class="muted small">${esc(skyText(f))} · ${f.lat.toFixed(2)}°, ${f.lng.toFixed(2)}°</span></button><button class="iconbtn del" aria-label="Löschen">✕</button>`);
     li.querySelector('.result').onclick = () => setLocation({ ...f });
     li.querySelector('.del').onclick = () => { state.favs.splice(i, 1); store.set('favs', state.favs); renderFavs(); };
     ul.append(li);

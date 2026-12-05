@@ -109,7 +109,7 @@ async function exportCalendar(n, best) {
     `${C.state.mode === 'mw' ? 'Milchstraße' : 'Sterne'}: Score ${best.score}/100 (${r.text})`,
     `Wolken ~${r0(s.cloud)} %, Mond ${Math.round(n.night.illum.fraction * 100)} % (${ph.name})`,
     `Astronomische Nacht ${C.fmtT(ev.astroDusk)}–${C.fmtT(ev.astroDawn)}`,
-    `Bortle ${C.bortle()} · Temperatur bis ${r0(s.tempMin)} °C`,
+    `Himmel: ${C.skyText()} · Temperatur bis ${r0(s.tempMin)} °C`,
     `Ort: ${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)}`,
     'Vorhersage kann sich ändern – am Abend noch einmal in der App prüfen.',
   ].join('\n');
@@ -250,7 +250,7 @@ function renderPhenomena(n, loc) {
   const zrow = (k, v) => v ? `<li>${k}: Ekliptik ${Math.round(v.alt)}° hoch im ${v.dir} ab ${C.fmtT(v.t)} · <b>${v.quality}</b>${v.moonUp ? ' · <span class="warntxt">Mond stört</span>' : ''}</li>` : '';
   const zlTxt = `${zl.best && bortle <= 4 ? `<b class="badge good">Chance ${zl.best.kind}</b> ` : zl.best ? '<b class="badge warn">Möglich, aber Himmel zu hell</b> ' : ''}
     <ul class="list small">${zrow('Abends', zl.abends)}${zrow('Morgens', zl.morgens)}</ul>
-    <span class="muted small">Schwacher Lichtkegel entlang der Tierkreis-Sternbilder. Braucht einen dunklen Himmel (Bortle ≤ 4, hier ${bortle}), keinen Mond und freie Sicht zum Horizont. Am besten im Frühjahr abends im Westen und im Herbst morgens im Osten.</span>`;
+    <span class="muted small">Schwacher Lichtkegel entlang der Tierkreis-Sternbilder. Braucht einen sehr dunklen Himmel (hier: ${esc(C.skyText())}), keinen Mond und freie Sicht zum Horizont. Am besten im Frühjahr abends im Westen und im Herbst morgens im Osten.</span>`;
   $('#phenoCard').innerHTML = `<h2 class="h2">Himmelsphänomene</h2>
     <h3 class="h3">Leuchtende Nachtwolken</h3><p class="small">${nlcTxt}</p>
     <h3 class="h3">Zodiakallicht</h3><div class="small">${zlTxt}</div>`;
@@ -439,7 +439,7 @@ function setupDiary() {
     };
     if ($('#dCond').checked && n) {
       const best = C.state.mode === 'mw' ? n.sc.mw : n.sc.stars;
-      entry.cond = { score: best.score, mode: C.state.mode, cloud: n.sc.summary.cloud != null ? Math.round(n.sc.summary.cloud) : null, moon: Math.round(n.night.illum.fraction * 100), bortle: C.bortle(), temp: n.sc.summary.tempMin != null ? Math.round(n.sc.summary.tempMin) : null };
+      entry.cond = { score: best.score, mode: C.state.mode, cloud: n.sc.summary.cloud != null ? Math.round(n.sc.summary.cloud) : null, moon: Math.round(n.night.illum.fraction * 100), bortle: C.bortle(), sky: C.skyText(), temp: n.sc.summary.tempMin != null ? Math.round(n.sc.summary.tempMin) : null };
     }
     const file = $('#dPhoto').files?.[0];
     if (file) {
@@ -479,7 +479,7 @@ async function renderDiary() {
       ${e.photo ? '<img class="diary-img" alt="Foto">' : ''}
       ${e.settings ? `<div class="small"><b>Einstellungen:</b> ${esc(e.settings)}</div>` : ''}
       ${e.notes ? `<div class="small">${esc(e.notes).replace(/\n/g, '<br>')}</div>` : ''}
-      ${e.cond ? `<div class="small muted">Vorhersage: ${e.cond.mode === 'mw' ? 'Milchstraße' : 'Sterne'} ${esc(e.cond.score ?? '–')}/100 · Wolken ${esc(e.cond.cloud ?? '–')} % · Mond ${esc(e.cond.moon ?? '–')} % · Bortle ${esc(e.cond.bortle ?? '–')}${e.cond.temp != null ? ` · ${esc(e.cond.temp)} °C` : ''}</div>` : ''}
+      ${e.cond ? `<div class="small muted">Vorhersage: ${e.cond.mode === 'mw' ? 'Milchstraße' : 'Sterne'} ${esc(e.cond.score ?? '–')}/100 · Wolken ${esc(e.cond.cloud ?? '–')} % · Mond ${esc(e.cond.moon ?? '–')} % · Himmel ${esc(e.cond.sky ?? (e.cond.bortle != null ? `Stufe ${e.cond.bortle}` : '–'))}${e.cond.temp != null ? ` · ${esc(e.cond.temp)} °C` : ''}</div>` : ''}
       <div class="diary-btns">${e.lat != null ? `<button class="link" data-show="${esc(e.id)}">Ort öffnen</button>` : ''}<button class="link danger" data-del="${esc(e.id)}">Löschen</button></div>
     </div>`).join('');
   box.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => {
@@ -575,7 +575,7 @@ async function runCompare() {
   box.innerHTML = '<p class="small muted">Lade Vorhersagen …</p>';
   $('#compareBtn').disabled = true;
   try {
-    // Bortle für Orte ohne Wert nachschlagen
+    // Himmelshelligkeit für Orte ohne Wert im Atlas nachschlagen
     for (const f of favs) {
       if (!C.bortleEntry(f)) {
         try { const z = await lightPollutionAt(f.lat, f.lng); C.setAutoBortle(f, z); } catch { /* ignore */ }
@@ -585,7 +585,7 @@ async function runCompare() {
     const res = await compareFavs({ favs, bortleOf: (f) => C.bortle(f), nightStarts, mode: C.state.mode, notBefore: Date.now() });
     const best = Math.max(...res.flatMap((r) => r.nights.map((x) => x.score ?? -1)));
     const head = nightStarts.map((t, i) => `<th>${i === 0 ? 'Heute' : i === 1 ? 'Morgen' : C.fmtD(t, { weekday: 'short' })}</th>`).join('');
-    const rows = res.map((r, k) => `<tr data-k="${k}"><th><b>${esc(r.fav.name)}</b><br><span class="muted small">Bortle ${r.bortle}</span></th>${r.nights.map((x) => {
+    const rows = res.map((r, k) => `<tr data-k="${k}"><th><b>${esc(r.fav.name)}</b><br><span class="muted small">${esc(C.skyText(r.fav))}</span></th>${r.nights.map((x) => {
       const cls = x.score == null ? 'none' : rating(x.score).cls;
       return `<td class="c-${cls}${x.score === best && best > 0 ? ' top' : ''}">${x.score ?? '–'}<small>${x.cloud != null ? `☁︎${Math.round(x.cloud)}` : ''}</small></td>`;
     }).join('')}</tr>`).join('');

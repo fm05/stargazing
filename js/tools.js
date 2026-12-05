@@ -178,7 +178,7 @@ export function cleanBackup(d) {
     out.diary = d.diary.filter((e) => e && /^d\d{1,16}$/.test(e.id) && /^\d{4}-\d{2}-\d{2}$/.test(e.date)).map((e) => {
       const c = e.cond && typeof e.cond === 'object' ? {
         score: num(e.cond.score, 0, 100), mode: e.cond.mode === 'mw' ? 'mw' : 'stars', cloud: num(e.cond.cloud, 0, 100),
-        moon: num(e.cond.moon, 0, 100), bortle: num(e.cond.bortle, 1, 9), temp: num(e.cond.temp, -90, 60),
+        moon: num(e.cond.moon, 0, 100), bortle: num(e.cond.bortle, 1, 9), sky: str(e.cond.sky, 30) || null, temp: num(e.cond.temp, -90, 60),
       } : null;
       return {
         id: e.id, date: e.date, place: str(e.place, 120), rating: Number.isInteger(e.rating) && e.rating >= 1 && e.rating <= 5 ? e.rating : 3,

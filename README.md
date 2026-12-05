@@ -21,7 +21,7 @@ Web-App (PWA) fürs iPhone, die für deinen Standort berechnet, wie gut die Chan
 - Ebenen: **Lichtverschmutzung**, **Wolken-Satellitenbild** (Meteosat-Infrarot, mit Zeitregler), **Regenradar** (animiert)
 - **Spot-Finder:** dunkelste und wolkenärmste Orte im Umkreis von 25/50/100 km für die gewählte Nacht
 - **Beliebte Spots** aus OpenStreetMap: Sternenparks, Sternwarten, Aussichtspunkte, Aussichtstürme, Gipfel – sortiert nach Dunkelheit
-- Ort antippen → Bortle-Klasse, als Standort übernehmen, merken oder teilen
+- Ort antippen → Zone im Lichtverschmutzungs-Atlas und Himmelshelligkeit, als Standort übernehmen, merken oder teilen
 
 **Himmel**
 - **Horizont-Check:** Geländeprofil rundum (bis 35 km, inkl. Erdkrümmung) – zeigt, ob Berge die Milchstraße verdecken; die Bewertung rechnet damit
@@ -36,7 +36,7 @@ Web-App (PWA) fürs iPhone, die für deinen Standort berechnet, wie gut die Chan
 - **Packliste**, die sich an die Nacht anpasst (Kälte, Tau, Wind, Mond, Polarlicht, Meteore)
 - **Fototagebuch** mit Foto, Einstellungen und automatisch gespeicherten Bedingungen
 - **Sichern & Teilen:** Export/Import aller Daten als Datei, Spot-Links, Koordinaten einfügen, dauerhafter Speicher
-- **Rotlicht-Modus**, Ortssuche, GPS, Lieblingsorte, **Bortle-Klasse automatisch** aus dem Lichtverschmutzungs-Atlas
+- **Rotlicht-Modus**, Ortssuche, GPS, Lieblingsorte, **Himmelshelligkeit automatisch** aus dem Lichtverschmutzungs-Atlas (oder eigene Bortle-Einschätzung)
 - Funktioniert offline mit den zuletzt geladenen Daten
 
 Alle Daten bleiben auf dem Gerät (localStorage/IndexedDB) – es gibt keinen eigenen Server.
@@ -60,18 +60,38 @@ Alle Daten bleiben auf dem Gerät (localStorage/IndexedDB) – es gibt keinen ei
 | Sichtbarkeit & Höhe des Milchstraßenzentrums, Saisonbeginn | lokal berechnet |
 | Hellster sichtbarer Milchstraßen-Abschnitt (Sommer: Zentrum, Winter: Kassiopeia/Perseus …) | lokal berechnet |
 | Meteorströme, nächster Neumond | lokal berechnet |
-| Lichtverschmutzung (Bortle) | Atlas der künstlichen Himmelshelligkeit, D. Lorenz (VIIRS 2025) |
+| Lichtverschmutzung (Zone, mag/″²) | Atlas der künstlichen Himmelshelligkeit, D. Lorenz (VIIRS 2025) |
 | Wolkenbewertung mehrerer Modelle | Open-Meteo (ICON, ECMWF, GFS, Météo-France) |
 | Planetenpositionen & -helligkeit | lokal berechnet (JPL-Bahnelemente, Mallama-Helligkeiten) |
-| Satellitenbahnen | CelesTrak (TLE) + satellite.js (SGP4) |
+| Satellitenbahnen | CelesTrak (OMM/CSV) + satellite.js (SGP4) |
 | Sonnenwind, OVATION-Polarlichtmodell | NOAA SWPC |
 | Wolken-Satellitenbild | EUMETSAT (Meteosat MTG, Infrarot 10,5 µm) |
 | Regenradar | RainViewer |
-| Beliebte Spots | OpenStreetMap (Nominatim-Suche) |
+| Beliebte Spots | OpenStreetMap (Overpass API) |
 | Live-Wetter (Deutschland) | DWD-Stationen über Bright Sky |
 | Geländehöhen (Horizont, Motiv) | Open-Meteo Elevation (Copernicus-DEM 90 m) |
 | Karte | OpenStreetMap + Leaflet |
-| Ortsnamen | BigDataCloud, Ausweich: OSM Nominatim |
+| Ortsnamen | eigener GPS-Standort: BigDataCloud; angetippte Punkte: OSM Nominatim |
+
+## Datenquellen, Lizenzen & Nutzungsbedingungen
+
+Die App fragt alle Dienste direkt aus dem Browser ab und hält sich an deren Bedingungen (Stand Dezember 2026):
+
+| Dienst | Lizenz / Bedingung | Umsetzung in der App |
+|---|---|---|
+| [Open-Meteo](https://open-meteo.com/en/terms) | Daten CC BY 4.0; kostenlos nur nicht kommerziell, max. 10 000 Abrufe/Tag | Hinweis „Weather data by Open-Meteo.com“ bei den Daten |
+| [Bright Sky](https://brightsky.dev/) / DWD | Geodatennutzungsverordnung, Quellenvermerk nötig | „Quelle: Deutscher Wetterdienst“ direkt bei den Live-Werten |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) | ODbL; Kartenkacheln nach der [Tile Usage Policy](https://operations.osmfoundation.org/policies/tiles/) | Namensnennung immer sichtbar, keine Offline-Kacheln |
+| [Nominatim](https://operations.osmfoundation.org/policies/nominatim/) | max. 1 Anfrage/s, keine systematischen oder flächigen Abfragen | nur einzeln für einen angetippten Punkt |
+| [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API) | faire Nutzung der öffentlichen Server | beliebte Spots nur auf Knopfdruck, zweiter Server als Ausweich |
+| [BigDataCloud](https://www.bigdatacloud.com/) | kostenlose Client-API nur für den Standort des eigenen Geräts | nur für den GPS-Standort |
+| [RainViewer](https://www.rainviewer.com/api.html) | nur persönliche oder Lehrnutzung, Namensnennung mit Link | Hinweis mit Link in der Karte |
+| [EUMETSAT](https://www.eumetsat.int/) | Namensnennung | Hinweis mit Link in der Karte |
+| [NOAA SWPC](https://www.swpc.noaa.gov/) | gemeinfrei (US-Behörde) | – |
+| [CelesTrak](https://celestrak.org/NORAD/documentation/gp-data-formats.php) | Bahndaten höchstens alle 2 h neu laden; nach Fehlern 15 min Pause | 12 h Zwischenspeicher, 15 min Pause nach Fehlern; OMM-Format, da das alte TLE-Format keine neuen Katalognummern mehr fasst |
+| [Lichtverschmutzungs-Atlas](https://djlorenz.github.io/astronomy/lp/) (D. Lorenz) | keine ausdrückliche Lizenz; Autor bittet, seine Zonen nicht mit der Bortle-Skala gleichzusetzen | Namensnennung; angezeigt werden Zone und mag/″², keine Bortle-Klasse |
+
+Wer die App kommerziell betreiben will, braucht für Open-Meteo, RainViewer und den Atlas eigene Absprachen bzw. Lizenzen.
 
 ## Aufs iPhone bringen (kostenlos über GitHub Pages)
 

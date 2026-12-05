@@ -226,7 +226,7 @@
         <button class="menu-item" data-goto="pack"><span>🎒</span><b>Packliste</b><small>passend zu den Bedingungen der Nacht</small></button>
         <button class="menu-item" data-goto="diary"><span>📓</span><b>Fototagebuch</b><small>Nächte, Einstellungen &amp; Fotos festhalten</small></button>
         <button class="menu-item" data-goto="data"><span>💾</span><b>Sichern &amp; Teilen</b><small>Export, Import, Spot-Links, Speicher</small></button>
-        <button class="menu-item" data-goto="settings"><span>⚙︎</span><b>Standort &amp; Einstellungen</b><small>Ort, Lieblingsorte, Bortle, Rotlicht</small></button>
+        <button class="menu-item" data-goto="settings"><span>⚙︎</span><b>Standort &amp; Einstellungen</b><small>Ort, Lieblingsorte, Himmelshelligkeit, Rotlicht</small></button>
         <button class="menu-item" data-goto="about"><span>ⓘ</span><b>Über die App &amp; Datenquellen</b><small>Woher die Daten kommen, Datenschutz, Open Source</small></button>
         <button class="menu-item" data-goto="impressum" id="impressumItem" hidden><span>§</span><b>Impressum</b><small>Anbieterkennzeichnung</small></button>
       </div>
@@ -289,7 +289,7 @@
           <tr><td>Open-Meteo (Schweiz)</td><td>Koordinaten deines Orts bzw. von Spots, Suchbegriffe</td></tr>
           <tr><td>Bright Sky (Deutschland)</td><td>Koordinaten (für die nächste Wetterstation)</td></tr>
           <tr><td>BigDataCloud</td><td>nur dein GPS-Standort (für den Ortsnamen); ohne GPS: ungefährer Ort aus der IP-Adresse. BigDataCloud nutzt die Kombination aus GPS-Position und IP-Adresse nach eigenen Angaben anonym, um seine IP-Ortung zu verbessern.</td></tr>
-          <tr><td>OpenStreetMap (Karte, Nominatim)</td><td>angezeigter Kartenausschnitt; Koordinaten angetippter Punkte; Suchbegriffe und Suchbereich</td></tr>
+          <tr><td>OpenStreetMap (Karte, Nominatim, Overpass)</td><td>angezeigter Kartenausschnitt; Koordinaten angetippter Punkte; Suchbereich für beliebte Spots</td></tr>
           <tr><td>EUMETSAT, RainViewer</td><td>angezeigter Kartenausschnitt (nur bei eingeschalteter Ebene)</td></tr>
           <tr><td>D. Lorenz (GitHub Pages)</td><td>Kartenkacheln rund um deinen Ort</td></tr>
           <tr><td>NOAA, CelesTrak</td><td>keine Ortsangaben</td></tr>
@@ -309,8 +309,8 @@
           <tr><td>Wolken-Satellitenbild</td><td>© <a href="https://www.eumetsat.int/" target="_blank" rel="noopener">EUMETSAT</a>, Meteosat-Bilder aus dem öffentlichen Dienst EUMETView (laut Dienstbeschreibung ohne Gebühren und Zugangsbeschränkungen)</td></tr>
           <tr><td>Regenradar</td><td>Weather data by <a href="https://www.rainviewer.com/" target="_blank" rel="noopener">RainViewer</a>. Kostenlos für private und bildende Nutzung.</td></tr>
           <tr><td>Polarlicht, Kp-Index, Sonnenwind</td><td><a href="https://www.swpc.noaa.gov/" target="_blank" rel="noopener">NOAA Space Weather Prediction Center</a>. Gemeinfrei (US-Regierungsdaten). Die App ist keine offizielle Quelle und wird von NOAA nicht unterstützt.</td></tr>
-          <tr><td>Lichtverschmutzung (Karte und Zonen)</td><td><a href="https://djlorenz.github.io/astronomy/lp/" target="_blank" rel="noopener">Light Pollution Atlas</a> von David J. Lorenz, eine Modellrechnung der künstlichen Himmelshelligkeit im Zenit. Grundlage sind VIIRS-Nachtlichtdaten: product generation by the Earth Observation Group, Payne Institute for Public Policy (CC BY 4.0).</td></tr>
-          <tr><td>Karte, Ortsnamen, beliebte Spots</td><td>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a>, Daten unter der Open Database License (ODbL). Kartenkacheln und <a href="https://operations.osmfoundation.org/policies/nominatim/" target="_blank" rel="noopener">Nominatim</a> nach den Nutzungsrichtlinien der OSM Foundation. Ortsname des eigenen Standorts über BigDataCloud.</td></tr>
+          <tr><td>Lichtverschmutzung (Karte und Zonen)</td><td><a href="https://djlorenz.github.io/astronomy/lp/" target="_blank" rel="noopener">Light Pollution Atlas</a> von David J. Lorenz, eine Modellrechnung der künstlichen Himmelshelligkeit im Zenit. Die App zeigt seine Zonen an; sie sind keine Bortle-Klassen. Grundlage sind VIIRS-Nachtlichtdaten: product generation by the Earth Observation Group, Payne Institute for Public Policy (CC BY 4.0).</td></tr>
+          <tr><td>Karte, Ortsnamen, beliebte Spots</td><td>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a>, Daten unter der Open Database License (ODbL). Kartenkacheln und <a href="https://operations.osmfoundation.org/policies/nominatim/" target="_blank" rel="noopener">Nominatim</a> (Ortsname angetippter Punkte) nach den Nutzungsrichtlinien der OSM Foundation; beliebte Spots über die <a href="https://wiki.openstreetmap.org/wiki/Overpass_API" target="_blank" rel="noopener">Overpass API</a>. Ortsname des eigenen Standorts über BigDataCloud.</td></tr>
           <tr><td>Satellitenbahnen</td><td><a href="https://celestrak.org/" target="_blank" rel="noopener">CelesTrak</a> (T. S. Kelso), Bahndaten im OMM-Format nach der CelesTrak-Nutzungsrichtlinie (Zwischenspeicher, Pause nach Fehlern)</td></tr>
           <tr><td>Sonne, Mond, Planeten, Milchstraße, Meteorströme</td><td>Lokal im Browser berechnet: Formeln nach J. Meeus und SunCalc, Planetenbahnen nach JPL (E. M. Standish), Helligkeiten nach Mallama &amp; Hilton, Meteorströme nach IMO</td></tr>
           <tr><td>Programmbibliotheken</td><td><a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a> (BSD-2-Clause, © Volodymyr Agafonkin, CloudMade), <a href="https://github.com/shashwatak/satellite-js" target="_blank" rel="noopener">satellite.js</a> (MIT, © Shashwat Kandadai, UCSC). Die Lizenztexte liegen dem Quellcode bei.</td></tr>
@@ -384,10 +384,10 @@
       </div>
 
       <div class="card">
-        <h2 class="h2">Lichtverschmutzung (Bortle-Skala)</h2>
+        <h2 class="h2">Himmelshelligkeit</h2>
         <p class="muted small">Wird automatisch aus dem Lichtverschmutzungs-Atlas (Satellitendaten 2025) gelesen. Kennst du deinen Spot besser, kannst du die Klasse hier überschreiben – sie wird pro Ort gespeichert.</p>
         <p class="small" id="bortleSrc"></p>
-        <select id="bortle" aria-label="Bortle-Klasse"></select>
+        <select id="bortle" aria-label="Himmelshelligkeit: automatisch oder eigene Bortle-Einschätzung"></select>
         <p class="small"><a href="#" data-goto="map">Lichtverschmutzungskarte in der App öffnen ›</a> · <a id="lpLink" href="https://www.lightpollutionmap.info" target="_blank" rel="noopener">lightpollutionmap.info ↗</a></p>
         <table class="bortle-table">
           <tr><th>Klasse</th><th>Himmel</th><th>Milchstraße</th></tr>
@@ -414,7 +414,7 @@
           <li><b>Transparenz</b> – Aerosole, Staub und Rauch (AOD)</li>
           <li><b>Sichtweite &amp; Luftfeuchte</b> – Dunst</li>
           <li><b>Wind &amp; Böen</b> – Verwacklungsgefahr auf dem Stativ</li>
-          <li><b>Lichtverschmutzung</b> – Bortle-Klasse (automatisch aus Atlas)</li>
+          <li><b>Lichtverschmutzung</b> – Zone aus dem Lichtverschmutzungs-Atlas oder deine eigene Bortle-Einschätzung</li>
           <li><b>Milchstraßen-Modus</b> zusätzlich: Höhe und Helligkeit des besten sichtbaren Milchstraßen-Abschnitts (im Sommer das Zentrum, im Winter z. B. Kassiopeia/Perseus)</li>
         </ul>
         <p class="small muted">Zusätzlich angezeigt: Seeing (aus Höhenwinden geschätzt), Jetstream, Taupunkt-Abstand (Beschlagen), Temperatur, Kp-Index (Polarlicht), Meteorströme, Neumond.</p>

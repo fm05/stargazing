@@ -4,7 +4,7 @@ import { analyzeNight, nextNewMoon, moonIllumination, kpNeeded } from './js/astr
 import { planetEquatorial } from './js/planets.js';
 import { scoreNight, rating, estimateSeeing } from './js/score.js';
 import { parseSpot, cleanBackup } from './js/tools.js';
-import { toSpots, SPOT_QUERIES } from './js/spots.js';
+import { elementsToSpots } from './js/spots.js';
 import { computeHorizon, horizonFn, DISTS } from './js/horizon.js';
 import { motifGeometry, planMotif } from './js/planner.js';
 import { zodiacalLight, noctilucentClouds } from './js/astro.js';
@@ -71,24 +71,16 @@ assert.equal(b.diary[0].cond.score, null, 'HTML im Score verworfen');
 assert.equal(b.cam, undefined, 'ungültige Kameradaten verworfen');
 assert.deepEqual(b.photos, {}, 'nur echte Bilddaten als Foto');
 
-// Beliebte Spots: Nominatim-Treffer filtern (keine Haltestellen/Funktürme, nur im Radius)
-const tower = SPOT_QUERIES.find((q) => q.type === 'tower');
-const obs = SPOT_QUERIES.find((q) => q.type === 'observatory');
-const c = { lat: 49.14, lng: 9.22 };
-const hits = [
-  { lat: '49.15', lon: '9.25', name: 'Aussichtsturm A', category: 'man_made', type: 'tower', osm_type: 'way', osm_id: 1, extratags: { 'tower:type': 'observation', ele: '420' } },
-  { lat: '49.15', lon: '9.25', name: 'Funkturm', category: 'man_made', type: 'tower', osm_type: 'way', osm_id: 2, extratags: { 'tower:type': 'communication' } },
-  { lat: '52.5', lon: '13.4', name: 'Aussichtsturm weit weg', category: 'man_made', type: 'tower', osm_type: 'way', osm_id: 3, extratags: { 'tower:type': 'observation' } },
-];
-const t = toSpots(hits, tower, c, 50);
-assert.equal(t.length, 1, 'nur Aussichtsturm im Radius');
-assert.deepEqual([t[0].ele, t[0].osm, t[0].type], [420, 'way/1', 'tower']);
-const o = toSpots([
-  { lat: '49.14', lon: '9.22', name: 'Sternwarte', category: 'highway', type: 'bus_stop', osm_type: 'node', osm_id: 4 },
-  { lat: '49.14', lon: '9.22', name: 'Sternwarte', category: 'amenity', type: 'parking', osm_type: 'node', osm_id: 5 },
-  { lat: '49.14', lon: '9.22', name: 'Sternwarte Heilbronn', category: 'tourism', type: 'attraction', osm_type: 'way', osm_id: 6 },
-], obs, c, 50);
-assert.deepEqual(o.map((x) => x.name), ['Sternwarte Heilbronn'], 'Haltestelle und Parkplatz verworfen');
+// Beliebte Spots: Overpass-Treffer einordnen (Schutzgebiete nur, wenn sie Sternenparks sind)
+const sp = elementsToSpots([
+  { type: 'relation', id: 1, center: { lat: 53.7, lon: 12.0 }, tags: { boundary: 'protected_area', name: 'Naturpark Sternberger Seenland' } },
+  { type: 'relation', id: 2, center: { lat: 48.4, lon: 9.4 }, tags: { boundary: 'protected_area', name: 'Sternenpark Schwäbische Alb' } },
+  { type: 'node', id: 3, lat: 47.42, lon: 10.98, tags: { natural: 'peak', name: 'Zugspitze', ele: '2962' } },
+  { type: 'way', id: 4, center: { lat: 49.14, lon: 9.22 }, tags: { man_made: 'observatory', name: 'Sternwarte Heilbronn' } },
+  { type: 'node', id: 5, tags: { tourism: 'viewpoint', name: 'ohne Koordinaten' } },
+]);
+assert.deepEqual(sp.map((x) => x.type), ['darksky', 'peak', 'observatory'], 'Sternberger Seenland und Punkt ohne Koordinaten verworfen');
+assert.deepEqual([sp[1].ele, sp[1].osm, sp[2].osm], [2962, 'node/3', 'way/4']);
 
 // Horizont: 500 m hoher Berg in 5 km Entfernung ≈ 5,7°, flaches Land ≈ 0°
 const flat = DISTS.map(() => 200);

@@ -2,7 +2,7 @@
 // + Spot-Suche (beste Spots heute Nacht, beliebte Spots aus OpenStreetMap). Antippen = Ort auswählen.
 import { LP_TILE_URL, LP_ATTRIBUTION, LP_ZONES, lightPollutionAt } from './lightpollution.js';
 import { reverseGeocode, searchPlaces } from './weather.js';
-import { BORTLE, rating } from './score.js';
+import { rating } from './score.js';
 import { findBestSpots, popularSpots, SPOT_TYPES } from './spots.js';
 import { store, esc } from './tools.js';
 import { elevationAt } from './horizon.js';
@@ -40,7 +40,7 @@ export function setupMap(o) {
 
   // Lichtverschmutzung
   $('#mapLegend').innerHTML = LP_ZONES.map((z) =>
-    `<div class="lz"><i style="background:rgb(${z.rgb.join(',')})"></i><b>${z.zone}</b><span>Bortle ${z.bortle}</span></div>`).join('');
+    `<div class="lz"><i style="background:rgb(${z.rgb.join(',')})"></i><b>${z.zone}</b><span>${z.sqm}</span></div>`).join('');
   $('#mapLpToggle').checked = store.get('mapLP', true);
   $('#mapLpToggle').onchange = (e) => { store.set('mapLP', e.target.checked); applyLP(); };
   $('#mapOpacity').value = String(store.get('mapOpacity', 0.55));
@@ -61,7 +61,7 @@ export function setupMap(o) {
     document.querySelectorAll('#spotsMode [data-sm]').forEach((x) => x.classList.toggle('on', x === b));
     $('#spotsHelp').textContent = {
       best: 'Sucht im Umkreis die dunkelsten Orte und bewertet sie mit der Wettervorhersage für die gewählte Nacht.',
-      popular: 'Sternenparks, Sternwarten, Aussichtspunkte, Aussichtstürme und Gipfel aus OpenStreetMap – sortiert nach Dunkelheit und Entfernung. Die Suche dauert etwa 15 Sekunden.',
+      popular: 'Sternenparks, Sternwarten, Aussichtspunkte, Aussichtstürme und Gipfel aus OpenStreetMap (über Overpass) – sortiert nach Dunkelheit und Entfernung.',
       mine: 'Deine gemerkten Orte. Antippen zeigt sie auf der Karte, „Vergleichen“ bewertet alle für die nächsten 3 Nächte.',
     }[spotsMode];
     const mine = spotsMode === 'mine';
@@ -290,19 +290,19 @@ async function runSpots(mode) {
       const top = res.slice(0, 8);
       top.forEach((s, i) => addSpot(s, i, {
         badge: s.score, cls: rating(s.score).cls,
-        line: `Bortle ${s.zone.bortle} · ☁︎ ${s.cloud != null ? Math.round(s.cloud) : '–'} %${s.start ? ` · ab ${hhmm(s.start)}` : ''}`,
+        line: `Zone ${s.zone.zone} · ☁︎ ${s.cloud != null ? Math.round(s.cloud) : '–'} %${s.start ? ` · ab ${hhmm(s.start)}` : ''}`,
         extra: `<b>Score ${s.score}</b> (${rating(s.score).text}) · Wolken ${s.cloud != null ? Math.round(s.cloud) : '–'} %${s.start ? ` · beste Zeit ${hhmm(s.start)}–${hhmm(s.end)}` : ''}`,
       }));
       // übrige Punkte als kleine Punkte zur Orientierung
       res.slice(8).forEach((s) => window.L.circleMarker([s.lat, s.lng], { radius: 5, weight: 1, color: '#fff', fillColor: scoreColor(s.score), fillOpacity: 0.8 })
-        .on('click', () => pick(s.lat, s.lng, null, `<b>Score ${s.score}</b> · Bortle ${s.zone.bortle} · Wolken ${s.cloud != null ? Math.round(s.cloud) : '–'} %`)).addTo(spotLayer));
+        .on('click', () => pick(s.lat, s.lng, null, `<b>Score ${s.score}</b> · Zone ${s.zone.zone} · Wolken ${s.cloud != null ? Math.round(s.cloud) : '–'} %`)).addTo(spotLayer));
     } else {
       const res = await popularSpots({ center: loc, radiusKm, onProgress: status });
       if (!res.length) { status(res.partial ? `Keine Orte gefunden (nicht geladen: ${res.partial}) – bitte erneut versuchen.` : 'Keine passenden Orte in OpenStreetMap gefunden – größeren Umkreis wählen.'); return; }
       status(`${res.length} ${res.length === 1 ? 'Ort' : 'Orte'} gefunden${res.length > 1 ? ` · die ${Math.min(15, res.length)} besten für Fotos` : ''}${res.partial ? ` · nicht geladen: ${res.partial}` : ''}`);
       res.slice(0, 15).forEach((s, i) => addSpot(s, i, {
         icon: SPOT_TYPES[s.type].icon,
-        line: `${SPOT_TYPES[s.type].label}${s.zone ? ` · Bortle ${s.zone.bortle}` : ''}${s.ele ? ` · ${Math.round(s.ele)} m` : ''}`,
+        line: `${SPOT_TYPES[s.type].label}${s.zone ? ` · Zone ${s.zone.zone}` : ''}${s.ele ? ` · ${Math.round(s.ele)} m` : ''}`,
         extra: `${SPOT_TYPES[s.type].label}${s.ele ? ` · ${Math.round(s.ele)} m Höhe` : ''}<br><a href="https://www.openstreetmap.org/${s.osm}" target="_blank" rel="noopener">In OpenStreetMap ansehen ↗</a>`,
       }));
     }
@@ -467,7 +467,7 @@ async function pick(lat, lng, name = null, extra = '') {
   $('#sheetTitle').textContent = picked.name;
   if (zone) {
     $('#sheetLP').innerHTML = `<div class="lpinfo"><i style="background:rgb(${zone.rgb.join(',')})"></i>
-      <div><b>Bortle ${zone.bortle}</b> · Zone ${zone.zone}<br><span class="muted small">${BORTLE[zone.bortle].label} · ${zone.sqm} mag/″² · künstl./natürl. Licht ${zone.lpi}</span></div></div>`;
+      <div><b>Zone ${zone.zone}</b> · ${zone.sqm} mag/″²<br><span class="muted small">Kunstlicht ${zone.lpi}-mal so hell wie der natürliche Nachthimmel (Modellrechnung im Zenit)</span></div></div>`;
   } else {
     $('#sheetLP').innerHTML = '<span class="muted">Lichtverschmutzung konnte nicht gelesen werden.</span>';
   }
