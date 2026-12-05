@@ -10,6 +10,7 @@ import { lightPollutionAt } from './lightpollution.js';
 import { setupMap, refreshMapLocation, invalidateMap } from './map.js';
 import { initViews, onViewShown, modelsCard, modelAgreement, heroActions, renderSky, shareSpot } from './views.js';
 import { store, esc } from './tools.js';
+import { IMPRESSUM, impressumFilled } from './impressum.js';
 import { loadHorizon, horizonFn } from './horizon.js';
 import { liveWeather, CONDITION } from './live.js';
 import { zodiacalLight, noctilucentClouds } from './astro.js';
@@ -109,6 +110,7 @@ function init() {
     reloadFromStorage: () => { state.favs = store.get('favs', []); state.bortleByLoc = store.get('bortleByLoc', {}); updateLocUI(); },
   });
   applyRed();
+  setupImpressum();
   $('#refreshBtn').addEventListener('click', () => load(true));
   $('#locBtn').addEventListener('click', () => showView('settings'));
   $('#redBtn').addEventListener('click', () => { state.red = !state.red; store.set('red', state.red); applyRed(); });
@@ -141,6 +143,20 @@ function init() {
     if (state.loc?.gps) refreshGPSQuietly();
     if (state.data && Date.now() - state.data.fetched > 30 * 60000) load(false);
   });
+}
+
+/** Impressum nur zeigen, wenn die Angaben in js/impressum.js eingetragen sind. */
+function setupImpressum() {
+  if (!impressumFilled()) return;
+  const i = IMPRESSUM;
+  $('#impressumBody').innerHTML = `
+    <h2 class="h2">Angaben gemäß § 5 DDG</h2>
+    <p>${esc(i.name)}<br>${esc(i.street)}<br>${esc(i.city)}${i.country ? `<br>${esc(i.country)}` : ''}</p>
+    <h2 class="h2">Kontakt</h2>
+    <p>E-Mail: <a href="mailto:${esc(i.email)}">${esc(i.email)}</a>${i.phone ? `<br>Telefon: ${esc(i.phone)}` : ''}</p>
+    <p class="small muted">Haftungshinweis, Datenschutz und Datenquellen: <a href="#" data-goto="about">Über die App</a>.</p>`;
+  $('#impressumItem').hidden = false;
+  $('#impressumLink').hidden = false;
 }
 
 function setStatus(msg, isErr = false) {
@@ -1126,7 +1142,7 @@ function setupTabs() {
   try { localStorage.removeItem('cache'); } catch { /* alter Cache der ersten Version */ }
 }
 let currentView = 'tonight';
-const PARENT_TAB = { camera: 'more', settings: 'more', pack: 'more', diary: 'more', data: 'more', about: 'more' };
+const PARENT_TAB = { camera: 'more', settings: 'more', pack: 'more', diary: 'more', data: 'more', about: 'more', impressum: 'more' };
 function showView(v) {
   currentView = v;
   document.querySelectorAll('.view').forEach((s) => s.classList.toggle('active', s.id === `view-${v}`));

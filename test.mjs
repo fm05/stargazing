@@ -8,6 +8,7 @@ import { toSpots, SPOT_QUERIES } from './js/spots.js';
 import { computeHorizon, horizonFn, DISTS } from './js/horizon.js';
 import { motifGeometry, planMotif } from './js/planner.js';
 import { zodiacalLight, noctilucentClouds } from './js/astro.js';
+import { IMPRESSUM, impressumFilled } from './js/impressum.js';
 
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} statt ≈ ${b}`);
 const MIN = 60000;
@@ -114,5 +115,10 @@ assert.equal(zodiacalLight(night, 52.52, 13.405).abends.quality, 'ungünstig', '
 const nlcJune = noctilucentClouds(analyzeNight(Date.UTC(2026, 5, 28, 10), 52.52, 13.405), 52.52, 13.405);
 assert.ok(nlcJune.peak && nlcJune.dusk && /N/.test(nlcJune.dusk.dir), 'Nachtwolken Ende Juni im Norden');
 assert.equal(noctilucentClouds(night, 52.52, 13.405).possible, false, 'keine Nachtwolken im November');
+
+// Impressum: erst sichtbar, wenn Name, Straße, Ort und E-Mail eingetragen sind
+assert.equal(impressumFilled({ name: 'A', street: 'B', city: 'C', email: '' }), false, 'ohne E-Mail ausgeblendet');
+assert.equal(impressumFilled({ name: 'A', street: 'B', city: 'C', email: 'a@b.de' }), true, 'vollständig = sichtbar');
+assert.equal(typeof impressumFilled(IMPRESSUM), 'boolean');
 
 console.log('Alle Tests bestanden.');

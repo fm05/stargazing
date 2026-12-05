@@ -228,6 +228,7 @@
         <button class="menu-item" data-goto="data"><span>💾</span><b>Sichern &amp; Teilen</b><small>Export, Import, Spot-Links, Speicher</small></button>
         <button class="menu-item" data-goto="settings"><span>⚙︎</span><b>Standort &amp; Einstellungen</b><small>Ort, Lieblingsorte, Bortle, Rotlicht</small></button>
         <button class="menu-item" data-goto="about"><span>ⓘ</span><b>Über die App &amp; Datenquellen</b><small>Woher die Daten kommen, Datenschutz, Open Source</small></button>
+        <button class="menu-item" data-goto="impressum" id="impressumItem" hidden><span>§</span><b>Impressum</b><small>Anbieterkennzeichnung</small></button>
       </div>
     </section>
 
@@ -269,6 +270,7 @@
       <div class="card prose">
         <p><b>Sternenhimmel</b> ist ein privates, nicht kommerzielles Hobbyprojekt. Es gibt keine Werbung, keine Bezahlfunktionen und keine Konten.</p>
         <p>Die App ist <b>Open Source</b> unter der MIT-Lizenz. Den vollständigen Quellcode findest du auf <a href="https://github.com/fm05/stargazing" target="_blank" rel="noopener">GitHub</a>.</p>
+        <p id="impressumLink" hidden><a href="#" data-goto="impressum">Impressum ›</a></p>
       </div>
 
       <div class="card prose">
@@ -315,6 +317,13 @@
         </table>
         <p class="small muted">Vielen Dank an alle, die diese Daten frei zur Verfügung stellen. Die Nutzung erfolgt im Rahmen der jeweiligen Nutzungsbedingungen. Die Dienste können sich jederzeit ändern oder ausfallen.</p>
       </div>
+    </section>
+
+    <!-- Impressum (Inhalt aus js/impressum.js) -->
+    <section class="view" id="view-impressum" aria-label="Impressum">
+      <button class="back" data-goto="more">‹ Mehr</button>
+      <h1 class="h1">Impressum</h1>
+      <div class="card prose" id="impressumBody"></div>
     </section>
 
     <!-- Sichern & Teilen -->

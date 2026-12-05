@@ -25,6 +25,8 @@
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+/* hidden muss immer ausblenden – auch bei Elementen mit eigenem display (z. B. .menu-item) */
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: pan-x pan-y; }
 /* App-Gefühl: kein Zoom per Doppeltipp, keine Textauswahl/Lupe bei langem Drücken */
 body, button, .tile, .card { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }

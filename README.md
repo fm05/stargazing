@@ -109,6 +109,11 @@ Für jede Nachtstunde werden Faktoren zwischen 0 und 1 berechnet (Dunkelheit, Wo
 
 Die App hat keinen eigenen Server, setzt keine Cookies und nutzt kein Tracking. Spots, Einstellungen und Tagebuch liegen nur im Browser-Speicher des Geräts (localStorage/IndexedDB). Für Wetter-, Karten- und Himmelsdaten fragt der Browser die oben genannten Dienste direkt ab; diese erhalten dabei die IP-Adresse und – je nach Dienst – die Koordinaten des gewählten Orts bzw. den Kartenausschnitt. Details stehen in der App unter *Mehr › Über die App & Datenquellen*.
 
+## Impressum
+
+Die App enthält eine Impressum-Seite, die erst erscheint, wenn die Angaben eingetragen sind:
+Datei [`js/impressum.js`](js/impressum.js) auf GitHub öffnen › Stift-Symbol › `name`, `street`, `city`, `email` (optional `phone`) ausfüllen › *Commit changes*. Statt der Wohnadresse kann eine ladungsfähige Service-Adresse verwendet werden.
+
 ## Haftung
 
 Privates, nicht kommerzielles Hobbyprojekt. Alle Angaben sind Vorhersagen und Berechnungen ohne Gewähr; die Nutzung erfolgt auf eigenes Risiko.
