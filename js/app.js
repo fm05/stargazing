@@ -231,7 +231,7 @@ async function useGPS() {
     const loc = { lat: p.coords.latitude, lng: p.coords.longitude, name: 'Mein Standort', gps: true };
     setStatus('');
     setLocation(loc);
-    const name = await reverseGeocode(loc.lat, loc.lng);
+    const name = await reverseGeocode(loc.lat, loc.lng, { device: true });
     if (name && state.loc === loc) { loc.name = name; store.set('loc', loc); updateLocUI(); }
   } catch (err) {
     logGeo('lastError', { code: err.code ?? 0, msg: err.message || '' });
@@ -263,7 +263,7 @@ async function refreshGPSQuietly() {
     if (dist > 2) {
       const loc = { lat, lng, name: 'Mein Standort', gps: true };
       setLocation(loc);
-      const name = await reverseGeocode(lat, lng);
+      const name = await reverseGeocode(lat, lng, { device: true });
       if (name && state.loc === loc) { loc.name = name; store.set('loc', loc); updateLocUI(); }
     }
   } catch { /* still ignorieren */ }
@@ -562,6 +562,9 @@ function nightArc(night, sc, best, mode) {
     <div class="arc-legend"><span><i class="lg-moon"></i>Mond</span><span><i class="lg-mw"></i>Milchstraße</span><span><i class="lg-star"></i>Bedingungen je Stunde</span><span><i class="lg-best"></i>beste Zeit</span></div>`;
 }
 
+// Pflicht-Namensnennung von Open-Meteo (CC BY 4.0) – neben jeder Anzeige ihrer Daten
+const OM_CREDIT = 'Wetterdaten: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>), von dieser App zu Bewertungen verrechnet';
+
 const statusIcon = { good: '●', warn: '▲', serious: '◆', crit: '✕' };
 function badge(cls, text) { return `<span class="badge ${cls}"><span aria-hidden="true">${statusIcon[cls] || ''}</span> ${esc(text)}</span>`; }
 function lvl(x, good, warn, serious, higherIsBad = true) {
@@ -738,7 +741,7 @@ function renderTonight() {
   root.append(section('Sonne & Dämmerung', tw));
 
   const foot = el('p', 'small muted center');
-  foot.textContent = state.data ? `Stand ${new Date(state.data.fetched).toLocaleString('de-DE', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'numeric' })} · Höhe ${round(state.data.forecast.elevation)} m · ${state.data.forecast.timezone}` : '';
+  foot.innerHTML = state.data ? `Stand ${new Date(state.data.fetched).toLocaleString('de-DE', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'numeric' })} · Höhe ${round(state.data.forecast.elevation)} m · ${esc(state.data.forecast.timezone || '')}<br>${OM_CREDIT}` : '';
   root.append(foot);
 }
 
@@ -776,7 +779,8 @@ function liveCard(sc) {
     box.innerHTML = `<h2 class="h2">Jetzt vor Ort</h2>
       <div class="live-row"><div class="live-big">${w.cloud != null ? `${w.cloud}<small> % Wolken</small>` : '–'}</div><div class="small">${note}<br>Vorhersage: ${fcCloud ?? '–'} %</div></div>
       <p class="small">${round(w.temp)} °C · Taupunkt ${round(w.dew)} °C · Sicht ${w.vis != null ? round(w.vis / 1000) : '–'} km · Wind ${round(w.wind)} km/h${w.condition && w.condition !== 'dry' ? ` · <b>${esc(CONDITION[w.condition] || w.condition)}</b>` : ''}</p>
-      <p class="small muted">Gemessen ${age <= 90 ? `vor ${age} min` : 'vor über einer Stunde'} an der DWD-Station ${esc(w.station || '')}${w.dist != null ? ` (${round(w.dist / 1000)} km)` : ''}.</p>`;
+      <p class="small muted">Gemessen ${age <= 90 ? `vor ${age} min` : 'vor über einer Stunde'} an der DWD-Station ${esc(w.station || '')}${w.dist != null ? ` (${round(w.dist / 1000)} km)` : ''}.
+      Quelle: <a href="https://www.dwd.de/" target="_blank" rel="noopener">Deutscher Wetterdienst</a> (über <a href="https://brightsky.dev/" target="_blank" rel="noopener">Bright Sky</a>).</p>`;
   };
   const key = locKey(state.loc);
   const c = liveCache.get(key);
@@ -997,7 +1001,7 @@ function renderWeek() {
   }
   mc.innerHTML = `<h2 class="h2">Mondkalender (30 Nächte)</h2><p class="small muted">Hervorgehoben: Nächte mit unter 25 % Mondbeleuchtung.</p><div class="mgrid">${cells}</div>`;
   $('#mwSeason').innerHTML = '';
-  $('#mwSeason').append(mc);
+  $('#mwSeason').append(mc, el('p', 'small muted center', OM_CREDIT));
 }
 
 // ---------- Kamera ----------
@@ -1139,7 +1143,11 @@ function setupTabs() {
     const a = e.target.closest('[data-goto]');
     if (a) { e.preventDefault(); showView(a.dataset.goto); }
   });
-  try { localStorage.removeItem('cache'); } catch { /* alter Cache der ersten Version */ }
+  try {
+    // alte Zwischenspeicher früherer Versionen (erste Wetterdaten, TLE-Bahndaten) entfernen
+    localStorage.removeItem('cache');
+    Object.keys(localStorage).filter((k) => k.startsWith('tle:')).forEach((k) => localStorage.removeItem(k));
+  } catch { /* Speicher gesperrt */ }
 }
 let currentView = 'tonight';
 const PARENT_TAB = { camera: 'more', settings: 'more', pack: 'more', diary: 'more', data: 'more', about: 'more', impressum: 'more' };

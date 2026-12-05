@@ -267,8 +267,8 @@ body.mapmode main { padding: 0; }
 .lz { display: flex; align-items: center; gap: 5px; }
 .lz i { width: 14px; height: 14px; border-radius: 3px; border: 1px solid #555; flex: none; }
 .lz span { color: var(--muted); }
-.maphint { position: absolute; left: 50%; transform: translateX(-50%); bottom: 26px; z-index: 400; background: rgba(15, 21, 38, 0.9); border: 1px solid var(--line); border-radius: 99px; padding: 6px 14px; color: var(--text-2); white-space: nowrap; pointer-events: none; }
-.sheet { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 1100; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 16px; box-shadow: 0 -6px 30px rgba(0,0,0,.5); }
+.maphint { position: absolute; left: 50%; transform: translateX(-50%); bottom: 34px; z-index: 400; background: rgba(15, 21, 38, 0.9); border: 1px solid var(--line); border-radius: 99px; padding: 6px 14px; color: var(--text-2); white-space: nowrap; pointer-events: none; }
+.sheet { position: absolute; left: 8px; right: 8px; bottom: 28px; /* Platz für die OSM-Namensnennung */ z-index: 1100; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 16px; box-shadow: 0 -6px 30px rgba(0,0,0,.5); }
 .sheet-x { position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; font-size: 14px; }
 .sheet-title { font-size: 18px; font-weight: 700; padding-right: 40px; }
 .sheet-lp { margin: 10px 0 12px; }
@@ -492,5 +492,5 @@ details.section > summary:focus-visible, .tab:focus-visible, .btn:focus-visible,
   /* Karte: Panels und Info-Fenster nicht über die ganze Breite */
   .mapbar { right: auto; width: 560px; }
   .mappanel, .mapresults { right: auto; width: 420px; }
-  .sheet { right: auto; width: 440px; left: 12px; bottom: 12px; }
+  .sheet { right: auto; width: 440px; left: 12px; bottom: 28px; }
 }

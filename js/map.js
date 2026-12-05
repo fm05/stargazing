@@ -219,7 +219,7 @@ function loadSat() {
   img.onload = () => {
     clearTimeout(slow);
     if (seq !== satSeq || !$('#mapSatToggle').checked) return;
-    const ov = L.imageOverlay(url, b, { pane: 'satPane', opacity: 0.75, className: 'sat-img', attribution: 'Satellit © EUMETSAT' }).addTo(map);
+    const ov = L.imageOverlay(url, b, { pane: 'satPane', opacity: 0.75, className: 'sat-img', attribution: 'Satellit © <a href="https://www.eumetsat.int/" target="_blank" rel="noopener">EUMETSAT</a>' }).addTo(map);
     satOverlay?.remove();
     satOverlay = ov;
     updateSatLabel(inMtg ? ' · Meteosat' : ' · Weltkomposit (3-stündlich)');
@@ -245,7 +245,7 @@ async function applyRadar() {
     radarLayers.forEach((l) => l.remove());
     // Nur das gezeigte Bild liegt auf der Karte – sonst lädt jedes Verschieben die Kacheln aller 13 Bilder
     radarLayers = radarFrames.map((f) => L.tileLayer(`${f.host}${f.path}/256/{z}/{x}/{y}/2/1_1.png`, {
-      pane: 'radarPane', opacity: 0.75, maxNativeZoom: 7, maxZoom: 19, attribution: 'Radar © RainViewer',
+      pane: 'radarPane', opacity: 0.75, maxNativeZoom: 7, maxZoom: 19, attribution: 'Radar: <a href="https://www.rainviewer.com/" target="_blank" rel="noopener">RainViewer</a>',
     }));
     $('#radarTime').max = String(radarFrames.length - 1);
     $('#radarTime').value = String(radarFrames.length - 1);
@@ -286,14 +286,13 @@ async function runSpots(mode) {
       const ctx = opts.getNightCtx();
       if (!ctx) throw new Error('Wetterdaten noch nicht geladen');
       const res = await findBestSpots({ center: loc, radiusKm, night: ctx.night, nightIdx: ctx.nightIdx, mode: ctx.mode, notBefore: ctx.notBefore, onProgress: status });
-      status(`${ctx.label} · ${ctx.mode === 'mw' ? 'Milchstraße' : 'Sterne'} · beste ${Math.min(8, res.length)} von ${res.length} geprüften Punkten`);
+      $('#spotsStatus').innerHTML = `${esc(ctx.label)} · ${ctx.mode === 'mw' ? 'Milchstraße' : 'Sterne'} · beste ${Math.min(8, res.length)} von ${res.length} geprüften Punkten.<br>Wetterdaten: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0)`;
       const top = res.slice(0, 8);
       top.forEach((s, i) => addSpot(s, i, {
         badge: s.score, cls: rating(s.score).cls,
         line: `Bortle ${s.zone.bortle} · ☁︎ ${s.cloud != null ? Math.round(s.cloud) : '–'} %${s.start ? ` · ab ${hhmm(s.start)}` : ''}`,
         extra: `<b>Score ${s.score}</b> (${rating(s.score).text}) · Wolken ${s.cloud != null ? Math.round(s.cloud) : '–'} %${s.start ? ` · beste Zeit ${hhmm(s.start)}–${hhmm(s.end)}` : ''}`,
       }));
-      nameSpots(top);
       // übrige Punkte als kleine Punkte zur Orientierung
       res.slice(8).forEach((s) => window.L.circleMarker([s.lat, s.lng], { radius: 5, weight: 1, color: '#fff', fillColor: scoreColor(s.score), fillOpacity: 0.8 })
         .on('click', () => pick(s.lat, s.lng, null, `<b>Score ${s.score}</b> · Bortle ${s.zone.bortle} · Wolken ${s.cloud != null ? Math.round(s.cloud) : '–'} %`)).addTo(spotLayer));
@@ -315,17 +314,6 @@ async function runSpots(mode) {
     $('#spotsRetry').onclick = () => runSpots(mode);
   } finally {
     $('#spotsGo').disabled = false;
-  }
-}
-
-/** Ortsnamen für die gefundenen Spots nachladen (nacheinander, um die Dienste zu schonen). */
-async function nameSpots(list) {
-  for (const s of list) {
-    if (s.name) continue;
-    const n = await reverseGeocode(s.lat, s.lng);
-    if (!n) continue;
-    s.name = `bei ${n}`;
-    if (s.li) s.li.querySelector('b').textContent = s.name;
   }
 }
 

@@ -231,7 +231,8 @@ function renderHorizon(n, loc) {
     <svg viewBox="0 0 ${W} ${H}" class="hz" role="img" aria-label="Geländeprofil rund um den Standort">${ticks}<path d="${sil}" class="hz-land"/>${dots('gc', 'gcAz', 'hz-mw')}${dots('moon', 'moonAz', 'hz-moon')}</svg>
     <div class="arc-legend"><span><i class="lg-land"></i>Gelände</span><span><i class="lg-mw"></i>Milchstraßenzentrum</span><span><i class="lg-moon"></i>Mond</span></div>
     <p class="small">${txt}</p>
-    <p class="small muted">Aus Höhendaten (90 m Raster, bis 35 km) inkl. Erdkrümmung. Bäume und Gebäude sind nicht enthalten. Die Bewertung der Milchstraße rechnet schon mit diesem Horizont.</p>`;
+    <p class="small muted">Aus Höhendaten (90 m Raster, bis 35 km) inkl. Erdkrümmung. Bäume und Gebäude sind nicht enthalten. Die Bewertung der Milchstraße rechnet schon mit diesem Horizont.<br>
+    Höhendaten: Copernicus DEM GLO-90 über <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0), zu einem Horizontprofil verrechnet.</p>`;
 }
 
 // ---------- Leuchtende Nachtwolken & Zodiakallicht ----------
@@ -589,7 +590,7 @@ async function runCompare() {
       return `<td class="c-${cls}${x.score === best && best > 0 ? ' top' : ''}">${x.score ?? '–'}<small>${x.cloud != null ? `☁︎${Math.round(x.cloud)}` : ''}</small></td>`;
     }).join('')}</tr>`).join('');
     box.innerHTML = `<div class="gridscroll"><table class="hgrid compare"><thead><tr><th></th>${head}</tr></thead><tbody>${rows}</tbody></table></div>
-      <p class="small muted">${C.state.mode === 'mw' ? 'Milchstraße' : 'Sterne'}-Score je Nacht, darunter Bewölkung in %. Zeile antippen, um den Ort zu öffnen.</p>`;
+      <p class="small muted">${C.state.mode === 'mw' ? 'Milchstraße' : 'Sterne'}-Score je Nacht, darunter Bewölkung in %. Zeile antippen, um den Ort zu öffnen.<br>Wetterdaten: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0)</p>`;
     box.querySelectorAll('tr[data-k]').forEach((tr) => (tr.onclick = () => {
       const f = res[parseInt(tr.dataset.k, 10)].fav;
       C.setLocation({ lat: f.lat, lng: f.lng, name: f.name.replace(/ \(aktuell\)$/, '') });

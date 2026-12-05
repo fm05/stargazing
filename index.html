@@ -288,8 +288,8 @@
           <tr><td>GitHub Pages (Hosting)</td><td>Aufruf der App</td></tr>
           <tr><td>Open-Meteo (Schweiz)</td><td>Koordinaten deines Orts bzw. von Spots, Suchbegriffe</td></tr>
           <tr><td>Bright Sky (Deutschland)</td><td>Koordinaten (für die nächste Wetterstation)</td></tr>
-          <tr><td>BigDataCloud</td><td>Koordinaten (für den Ortsnamen); ohne GPS: ungefährer Ort aus der IP-Adresse</td></tr>
-          <tr><td>OpenStreetMap (Karte, Nominatim)</td><td>angezeigter Kartenausschnitt, Koordinaten, Suchbereich</td></tr>
+          <tr><td>BigDataCloud</td><td>nur dein GPS-Standort (für den Ortsnamen); ohne GPS: ungefährer Ort aus der IP-Adresse. BigDataCloud nutzt die Kombination aus GPS-Position und IP-Adresse nach eigenen Angaben anonym, um seine IP-Ortung zu verbessern.</td></tr>
+          <tr><td>OpenStreetMap (Karte, Nominatim)</td><td>angezeigter Kartenausschnitt; Koordinaten angetippter Punkte; Suchbegriffe und Suchbereich</td></tr>
           <tr><td>EUMETSAT, RainViewer</td><td>angezeigter Kartenausschnitt (nur bei eingeschalteter Ebene)</td></tr>
           <tr><td>D. Lorenz (GitHub Pages)</td><td>Kartenkacheln rund um deinen Ort</td></tr>
           <tr><td>NOAA, CelesTrak</td><td>keine Ortsangaben</td></tr>
@@ -300,22 +300,22 @@
       <div class="card prose">
         <h2 class="h2">Datenquellen &amp; Lizenzen</h2>
         <table class="srcs">
-          <tr><th>Was</th><th>Quelle</th></tr>
-          <tr><td>Wettervorhersage, Höhenwinde, Wettermodelle</td><td><a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0) mit Modellen von DWD (ICON), ECMWF, NOAA (GFS) und Météo-France</td></tr>
-          <tr><td>Aerosole, Saharastaub</td><td>Open-Meteo, Daten von Copernicus CAMS</td></tr>
-          <tr><td>Ortssuche</td><td>Open-Meteo Geocoding, Daten von GeoNames (CC BY 4.0)</td></tr>
-          <tr><td>Geländehöhen (Horizont, Motiv)</td><td>Open-Meteo, Copernicus DEM GLO-90 (© DLR e.V. 2010–2014 und © Airbus Defence and Space GmbH 2014–2018, bereitgestellt im Rahmen von COPERNICUS durch die Europäische Union – ESA)</td></tr>
-          <tr><td>Live-Messwerte</td><td><a href="https://brightsky.dev" target="_blank" rel="noopener">Bright Sky</a>, Datenbasis: Deutscher Wetterdienst</td></tr>
-          <tr><td>Wolken-Satellitenbild</td><td>© <a href="https://view.eumetsat.int" target="_blank" rel="noopener">EUMETSAT</a> (Meteosat)</td></tr>
-          <tr><td>Regenradar</td><td><a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></td></tr>
-          <tr><td>Polarlicht, Kp-Index, Sonnenwind</td><td><a href="https://www.swpc.noaa.gov" target="_blank" rel="noopener">NOAA Space Weather Prediction Center</a> (gemeinfrei)</td></tr>
-          <tr><td>Lichtverschmutzung</td><td><a href="https://djlorenz.github.io/astronomy/lp/" target="_blank" rel="noopener">Light Pollution Atlas</a> von David J. Lorenz, auf Basis von VIIRS-Nachtlichtern (Earth Observation Group, Payne Institute)</td></tr>
-          <tr><td>Karte, beliebte Spots, Ortsnamen</td><td>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a> (ODbL), Nominatim; Ortsnamen auch über BigDataCloud</td></tr>
-          <tr><td>Satellitenbahnen</td><td><a href="https://celestrak.org" target="_blank" rel="noopener">CelesTrak</a> (T. S. Kelso)</td></tr>
+          <tr><th>Was</th><th>Quelle und Bedingungen</th></tr>
+          <tr><td>Wettervorhersage, Höhenwinde, Wettermodelle</td><td><a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a>, Lizenz <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Die App verrechnet die Daten zu eigenen Bewertungen. Kostenlos nur für nicht kommerzielle Nutzung (bis 10.000 Abfragen am Tag). Modelldaten von DWD (ICON, CC BY 4.0), ECMWF (CC BY 4.0), NOAA NCEP (GFS) und Météo-France.</td></tr>
+          <tr><td>Aerosole, Saharastaub</td><td>Open-Meteo, auf Basis des Copernicus Atmosphere Monitoring Service (CAMS) des Copernicus-Programms der EU</td></tr>
+          <tr><td>Ortssuche</td><td>Open-Meteo Geocoding, Location data based on <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0)</td></tr>
+          <tr><td>Geländehöhen (Horizont, Motiv)</td><td>Copernicus DEM GLO-90 des Copernicus-Programms der EU (ESA), über Open-Meteo. Die App rechnet daraus Horizontprofile.</td></tr>
+          <tr><td>Live-Messwerte</td><td>Quelle: <a href="https://www.dwd.de/" target="_blank" rel="noopener">Deutscher Wetterdienst</a> (Open Data, CC BY 4.0), abgerufen über <a href="https://brightsky.dev/" target="_blank" rel="noopener">Bright Sky</a></td></tr>
+          <tr><td>Wolken-Satellitenbild</td><td>© <a href="https://www.eumetsat.int/" target="_blank" rel="noopener">EUMETSAT</a>, Meteosat-Bilder aus dem öffentlichen Dienst EUMETView (laut Dienstbeschreibung ohne Gebühren und Zugangsbeschränkungen)</td></tr>
+          <tr><td>Regenradar</td><td>Weather data by <a href="https://www.rainviewer.com/" target="_blank" rel="noopener">RainViewer</a>. Kostenlos für private und bildende Nutzung.</td></tr>
+          <tr><td>Polarlicht, Kp-Index, Sonnenwind</td><td><a href="https://www.swpc.noaa.gov/" target="_blank" rel="noopener">NOAA Space Weather Prediction Center</a>. Gemeinfrei (US-Regierungsdaten). Die App ist keine offizielle Quelle und wird von NOAA nicht unterstützt.</td></tr>
+          <tr><td>Lichtverschmutzung (Karte und Zonen)</td><td><a href="https://djlorenz.github.io/astronomy/lp/" target="_blank" rel="noopener">Light Pollution Atlas</a> von David J. Lorenz, eine Modellrechnung der künstlichen Himmelshelligkeit im Zenit. Grundlage sind VIIRS-Nachtlichtdaten: product generation by the Earth Observation Group, Payne Institute for Public Policy (CC BY 4.0).</td></tr>
+          <tr><td>Karte, Ortsnamen, beliebte Spots</td><td>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a>, Daten unter der Open Database License (ODbL). Kartenkacheln und <a href="https://operations.osmfoundation.org/policies/nominatim/" target="_blank" rel="noopener">Nominatim</a> nach den Nutzungsrichtlinien der OSM Foundation. Ortsname des eigenen Standorts über BigDataCloud.</td></tr>
+          <tr><td>Satellitenbahnen</td><td><a href="https://celestrak.org/" target="_blank" rel="noopener">CelesTrak</a> (T. S. Kelso), Bahndaten im OMM-Format nach der CelesTrak-Nutzungsrichtlinie (Zwischenspeicher, Pause nach Fehlern)</td></tr>
           <tr><td>Sonne, Mond, Planeten, Milchstraße, Meteorströme</td><td>Lokal im Browser berechnet: Formeln nach J. Meeus und SunCalc, Planetenbahnen nach JPL (E. M. Standish), Helligkeiten nach Mallama &amp; Hilton, Meteorströme nach IMO</td></tr>
-          <tr><td>Programmbibliotheken</td><td><a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a> (BSD-2), <a href="https://github.com/shashwatak/satellite-js" target="_blank" rel="noopener">satellite.js</a> (MIT)</td></tr>
+          <tr><td>Programmbibliotheken</td><td><a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a> (BSD-2-Clause, © Volodymyr Agafonkin, CloudMade), <a href="https://github.com/shashwatak/satellite-js" target="_blank" rel="noopener">satellite.js</a> (MIT, © Shashwat Kandadai, UCSC). Die Lizenztexte liegen dem Quellcode bei.</td></tr>
         </table>
-        <p class="small muted">Vielen Dank an alle, die diese Daten frei zur Verfügung stellen. Die Nutzung erfolgt im Rahmen der jeweiligen Nutzungsbedingungen. Die Dienste können sich jederzeit ändern oder ausfallen.</p>
+        <p class="small muted">Vielen Dank an alle, die diese Daten frei zur Verfügung stellen. Die genannten Anbieter stehen in keiner Verbindung zu dieser App und unterstützen sie nicht. Die Dienste können sich jederzeit ändern oder ausfallen.</p>
       </div>
     </section>
 
@@ -434,7 +434,6 @@
   <div id="tip" class="tip" hidden></div>
 
   <script src="vendor/leaflet/leaflet.js"></script>
-  <script src="vendor/satellite/satellite.min.js"></script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

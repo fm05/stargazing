@@ -134,14 +134,19 @@ export async function searchPlaces(query) {
   }));
 }
 
-// Ortsname zu Koordinaten: BigDataCloud, bei Fehler OpenStreetMap Nominatim als Ausweichdienst
-export async function reverseGeocode(lat, lng) {
-  try {
-    const j = await getJSON(
-      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat.toFixed(4)}&longitude=${lng.toFixed(4)}&localityLanguage=de`, 8000);
-    const n = j.locality || j.city || j.principalSubdivision;
-    if (n) return n;
-  } catch { /* weiter mit Nominatim */ }
+// Ortsname zu Koordinaten.
+// BigDataCloud (kostenlos, ohne Schlüssel) ist laut Fair-Use-Regeln NUR für den aktuellen Gerätestandort erlaubt.
+// Für alle anderen Punkte (angetippt auf der Karte) dient Nominatim – nur einzeln und vom Nutzer ausgelöst;
+// Nominatim verbietet Abfragen im Raster und mehr als 1 Anfrage pro Sekunde.
+export async function reverseGeocode(lat, lng, { device = false } = {}) {
+  if (device) {
+    try {
+      const j = await getJSON(
+        `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat.toFixed(4)}&longitude=${lng.toFixed(4)}&localityLanguage=de`, 8000);
+      const n = j.locality || j.city || j.principalSubdivision;
+      if (n) return n;
+    } catch { /* weiter mit Nominatim */ }
+  }
   try {
     const j = await getJSON(
       `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat.toFixed(5)}&lon=${lng.toFixed(5)}&zoom=14&accept-language=de`, 8000);
